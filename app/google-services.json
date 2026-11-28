@@ -7,12 +7,17 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:93355673316:android:64dad39446bd31603a4ef1",
+        "mobilesdk_app_id": "1:93355673316:android:3c146f456b539d813a4ef1",
         "android_client_info": {
-          "package_name": "com.mmartistry.store"
+          "package_name": "com.mmartistry.admin"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "93355673316-knmghm5hbvnjd6eck45blepcq5jf9mjm.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCUAWLVJoWBzQEMMqGQyXIHFusgqSELVj8"
@@ -20,7 +25,49 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "93355673316-knmghm5hbvnjd6eck45blepcq5jf9mjm.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:93355673316:android:64dad39446bd31603a4ef1",
+        "android_client_info": {
+          "package_name": "com.mmartistry.store"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "93355673316-fjab4am7ogmdi9a445rsq3tr114n245m.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.mmartistry.store",
+            "certificate_hash": "f10f10f697121f491c30e6e6b38c5109ab94c92e"
+          }
+        },
+        {
+          "client_id": "93355673316-knmghm5hbvnjd6eck45blepcq5jf9mjm.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCUAWLVJoWBzQEMMqGQyXIHFusgqSELVj8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "93355673316-knmghm5hbvnjd6eck45blepcq5jf9mjm.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
