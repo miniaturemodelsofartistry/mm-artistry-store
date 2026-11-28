@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">MM Artistry</string>
+    <string name="app_name">MMA Store</string>
     <string name="lang_switch">العربية</string>
     <string name="shop">Shop</string>
     <string name="account">Account</string>
@@ -22,4 +22,10 @@
     <string name="video">Watch video</string>
     <string name="empty">No items found</string>
     <string name="price">%1$,d IQD</string>
+    <string name="guest_title">Create an account</string>
+    <string name="guest_note">Earn points and coupons and keep your orders safe. You get 10 points just for registering.</string>
+    <string name="google">Continue with Google</string>
+    <string name="email_taken">This email is already registered. Use Log in.</string>
+    <string name="forgot">Forgot password?</string>
+    <string name="reset_sent">Password reset email sent</string>
 </resources>

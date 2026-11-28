@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">مصغرات إبداعية</string>
+    <string name="app_name">مصغرات ابداعية - المتجر</string>
     <string name="lang_switch">English</string>
     <string name="shop">المتجر</string>
     <string name="account">حسابي</string>
@@ -22,4 +22,10 @@
     <string name="video">مشاهدة الفيديو</string>
     <string name="empty">لا توجد منتجات</string>
     <string name="price">%1$,d د.ع</string>
+    <string name="guest_title">أنشئ حساباً</string>
+    <string name="guest_note">اجمع النقاط والكوبونات واحفظ طلباتك. تحصل على 10 نقاط بمجرد التسجيل.</string>
+    <string name="google">المتابعة باستخدام Google</string>
+    <string name="email_taken">هذا البريد الإلكتروني مسجّل مسبقاً. استخدم تسجيل الدخول.</string>
+    <string name="forgot">نسيت كلمة المرور؟</string>
+    <string name="reset_sent">تم إرسال رابط إعادة تعيين كلمة المرور</string>
 </resources>

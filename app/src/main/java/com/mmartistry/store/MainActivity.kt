@@ -33,9 +33,18 @@ fun App() {
     val db = remember { FirebaseFirestore.getInstance() }
     var user by remember { mutableStateOf(auth.currentUser) }
     DisposableEffect(Unit) {
-        val l = FirebaseAuth.AuthStateListener { user = it.currentUser }
+        val l = FirebaseAuth.AuthStateListener { a ->
+            user = a.currentUser
+            if (a.currentUser == null) a.signInAnonymously()
+        }
         auth.addAuthStateListener(l)
         onDispose { auth.removeAuthStateListener(l) }
+    }
+    var tick by remember { mutableStateOf(0) }
+    val refresh: () -> Unit = { user = auth.currentUser; tick++ }
+    LaunchedEffect(tick, user?.uid) {
+        val u = auth.currentUser
+        if (u != null && !u.isAnonymous) u.getIdToken(true).addOnSuccessListener { claimBonus(db, u.uid) }
     }
     var products by remember { mutableStateOf(listOf<Product>()) }
     DisposableEffect(Unit) {
@@ -84,7 +93,7 @@ fun App() {
                 }
             }
             when {
-                onAccount -> AccountScreen(auth, db, user)
+                onAccount -> AccountScreen(auth, db, user, tick, refresh)
                 sel != null -> DetailScreen(sel, ar)
                 else -> CatalogScreen(products, ar) { selected = it }
             }
