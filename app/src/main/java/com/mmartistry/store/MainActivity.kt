@@ -41,6 +41,14 @@ fun App() {
         }
         onDispose { r.remove() }
     }
+    DisposableEffect(Unit) {
+        val r = db.document("labels/ar").addSnapshotListener { s, _ ->
+            val m = (s?.get("t") as? Map<*, *>)?.entries
+                ?.associate { it.key.toString().lowercase() to it.value.toString() } ?: emptyMap()
+            arLabels = builtInAr + m
+        }
+        onDispose { r.remove() }
+    }
     var onAccount by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Product?>(null) }
     val ar = LocalConfiguration.current.locales[0].language == "ar"

@@ -68,7 +68,7 @@ fun ProductCard(p: Product, ar: Boolean, onClick: () -> Unit) {
             Spacer(Modifier.width(10.dp))
             Column {
                 Text(p.name(ar), style = MaterialTheme.typography.titleMedium)
-                Text("${p.scale} · ${p.brand}")
+                Text("${p.scale} · ${label(p.brand, ar)}")
                 Text(stringResource(R.string.price, p.price))
                 if (!p.inStock) Text(stringResource(R.string.out_of_stock), color = MaterialTheme.colorScheme.error)
             }
@@ -88,7 +88,7 @@ fun DetailScreen(p: Product, ar: Boolean) {
         if (!p.inStock) Text(stringResource(R.string.out_of_stock), color = MaterialTheme.colorScheme.error)
         Text(
             "${stringResource(R.string.scale)}: ${p.scale}\n" +
-                "${stringResource(R.string.brand)}: ${p.brand}\n" +
+                "${stringResource(R.string.brand)}: ${label(p.brand, ar)}\n" +
                 "${stringResource(R.string.category)}: ${label(p.category, ar)}"
         )
         if (p.tags.isNotEmpty()) Text(p.tags.joinToString(" · ") { label(it, ar) })

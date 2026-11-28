@@ -1,5 +1,8 @@
 package com.mmartistry.store
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.google.firebase.firestore.DocumentSnapshot
 
 data class Product(
@@ -25,11 +28,13 @@ fun DocumentSnapshot.toProduct() = Product(
     getBoolean("inStock") ?: true
 )
 
-// Arabic names for categories/tags; anything not listed is shown as typed.
-private val arLabels = mapOf(
+// Arabic names for categories/tags/brands. Built-in ones plus the ones the admin
+// app saves in Firestore (labels/ar). Anything not listed is shown as typed.
+val builtInAr = mapOf(
     "diecast car" to "سيارة معدنية",
     "truck" to "شاحنة",
     "diorama" to "ديوراما"
 )
+var arLabels by mutableStateOf(builtInAr)
 
 fun label(s: String, ar: Boolean) = if (ar) arLabels[s.lowercase()] ?: s else s
