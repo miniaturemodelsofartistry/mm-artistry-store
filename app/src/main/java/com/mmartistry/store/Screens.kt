@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -71,14 +72,14 @@ fun ProductCard(p: Product, ar: Boolean, onClick: () -> Unit) {
                 Text(p.name(ar), style = MaterialTheme.typography.titleMedium)
                 Text("${p.scale} · ${label(p.brand, ar)}")
                 Text(stringResource(R.string.price, p.price))
-                if (!p.inStock) Text(stringResource(R.string.out_of_stock), color = MaterialTheme.colorScheme.error)
+                if (!p.available) Text(stringResource(R.string.out_of_stock), color = MaterialTheme.colorScheme.error)
             }
         }
     }
 }
 
 @Composable
-fun DetailScreen(p: Product, ar: Boolean) {
+fun DetailScreen(p: Product, ar: Boolean, cart: Cart) {
     val ctx = LocalContext.current
     var viewer by remember { mutableStateOf<Int?>(null) }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -93,8 +94,22 @@ fun DetailScreen(p: Product, ar: Boolean) {
         viewer?.let { PhotoViewer(p.images, it) { viewer = null } }
         Text(p.name(ar), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.price, p.price), style = MaterialTheme.typography.titleMedium)
-        if (!p.inStock) Text(stringResource(R.string.out_of_stock), color = MaterialTheme.colorScheme.error)
+        if (!p.available) Text(stringResource(R.string.out_of_stock), color = MaterialTheme.colorScheme.error)
         Text(p.desc(ar))
+        if (p.available) {
+            var q by remember { mutableStateOf(1) }
+            var added by remember { mutableStateOf(false) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ q = maxOf(1, q - 1); added = false }) { Text("−") }
+                Text("$q", style = MaterialTheme.typography.titleMedium)
+                OutlinedButton({ q = minOf(p.maxQty, q + 1); added = false }) { Text("+") }
+                Button({
+                    cart.set(p.id, minOf(p.maxQty, (cart.items[p.id] ?: 0) + q))
+                    added = true
+                }) { Text(stringResource(R.string.add_to_cart)) }
+            }
+            if (added) Text(stringResource(R.string.added), color = MaterialTheme.colorScheme.primary)
+        }
         Text(
             "${stringResource(R.string.scale)}: ${p.scale}\n" +
                 "${stringResource(R.string.brand)}: ${label(p.brand, ar)}\n" +

@@ -28,4 +28,26 @@
     <string name="email_taken">هذا البريد الإلكتروني مسجّل مسبقاً. استخدم تسجيل الدخول.</string>
     <string name="forgot">نسيت كلمة المرور؟</string>
     <string name="reset_sent">تم إرسال رابط إعادة تعيين كلمة المرور</string>
+    <string name="cart_empty">سلتك فارغة</string>
+    <string name="add_to_cart">أضف إلى السلة</string>
+    <string name="added">تمت الإضافة إلى السلة</string>
+    <string name="subtotal">المجموع الفرعي</string>
+    <string name="shipping">الشحن</string>
+    <string name="discount">خصم الكوبون</string>
+    <string name="total">الإجمالي</string>
+    <string name="checkout">إتمام الطلب</string>
+    <string name="place_order">تأكيد الطلب</string>
+    <string name="note">ملاحظة (اختياري)</string>
+    <string name="contact_note">سنتواصل معك عبر واتساب أو الهاتف لتأكيد طلبك.</string>
+    <string name="phone_error">يجب أن يتكون رقم الهاتف من 11 رقماً ويبدأ بـ 07</string>
+    <string name="fill_all">يرجى إدخال الاسم ورقم الهاتف والعنوان</string>
+    <string name="use_coupon">استخدام كوبون (%1$d متاح)</string>
+    <string name="my_orders">طلباتي</string>
+    <string name="no_orders">لا توجد طلبات بعد</string>
+    <string name="order_placed">تم إرسال الطلب. سنتواصل معك قريباً لتأكيده.</string>
+    <string name="st_new">بانتظار التأكيد</string>
+    <string name="st_confirmed">تم التأكيد - قيد التجهيز</string>
+    <string name="st_delivered">تم التسليم</string>
+    <string name="st_cancelled">ملغي</string>
+    <string name="coupons">الكوبونات</string>
 </resources>

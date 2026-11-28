@@ -42,7 +42,7 @@ fun claimBonus(db: FirebaseFirestore, uid: String) {
 }
 
 @Composable
-fun AccountScreen(auth: FirebaseAuth, db: FirebaseFirestore, user: FirebaseUser?, tick: Int, refresh: () -> Unit) {
+fun AccountScreen(auth: FirebaseAuth, db: FirebaseFirestore, user: FirebaseUser?, tick: Int, refresh: () -> Unit, onOrders: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf("") }
@@ -131,6 +131,7 @@ fun AccountScreen(auth: FirebaseAuth, db: FirebaseFirestore, user: FirebaseUser?
             Text(user?.email ?: "")
         }
         if (user != null) Profile(db, user)
+        if (user != null) OutlinedButton(onOrders) { Text(stringResource(R.string.my_orders)) }
         if (!guest) OutlinedButton({ auth.signOut() }) { Text(stringResource(R.string.logout)) }
     }
 }
@@ -141,6 +142,7 @@ fun Profile(db: FirebaseFirestore, user: FirebaseUser) {
     var phone by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
     var points by remember { mutableStateOf(0L) }
+    var coupons by remember { mutableStateOf(0L) }
     var saved by remember { mutableStateOf(false) }
     var loaded by remember { mutableStateOf(false) }
     val ref = remember(user.uid) { db.collection("users").document(user.uid) }
@@ -154,6 +156,7 @@ fun Profile(db: FirebaseFirestore, user: FirebaseUser) {
                     loaded = true
                 }
                 points = d.getLong("points") ?: 0L
+                coupons = d.getLong("coupons") ?: 0L
             }
         }
         onDispose { r.remove() }
@@ -161,7 +164,7 @@ fun Profile(db: FirebaseFirestore, user: FirebaseUser) {
     Field(stringResource(R.string.name), name) { name = it; saved = false }
     Field(stringResource(R.string.phone), phone) { phone = it; saved = false }
     Field(stringResource(R.string.address), address) { address = it; saved = false }
-    Text("${stringResource(R.string.points)}: $points")
+    Text("${stringResource(R.string.points)}: $points   ${stringResource(R.string.coupons)}: $coupons")
     Button({
         ref.get().addOnSuccessListener { d ->
             val task = if (d.exists()) {
@@ -178,4 +181,20 @@ fun Profile(db: FirebaseFirestore, user: FirebaseUser) {
         }
     }) { Text(stringResource(R.string.save)) }
     if (saved) Text(stringResource(R.string.saved))
+}
+
+fun saveProfile(db: FirebaseFirestore, uid: String, name: String, phone: String, address: String) {
+    val ref = db.collection("users").document(uid)
+    ref.get().addOnSuccessListener { d ->
+        if (d.exists()) {
+            ref.update(mapOf("name" to name, "phone" to phone, "address" to address))
+        } else {
+            ref.set(
+                mapOf(
+                    "name" to name, "phone" to phone, "address" to address,
+                    "points" to 0, "registered" to false, "coupons" to 0
+                )
+            )
+        }
+    }
 }

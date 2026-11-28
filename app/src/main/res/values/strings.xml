@@ -28,4 +28,26 @@
     <string name="email_taken">This email is already registered. Use Log in.</string>
     <string name="forgot">Forgot password?</string>
     <string name="reset_sent">Password reset email sent</string>
+    <string name="cart_empty">Your cart is empty</string>
+    <string name="add_to_cart">Add to cart</string>
+    <string name="added">Added to cart</string>
+    <string name="subtotal">Subtotal</string>
+    <string name="shipping">Shipping</string>
+    <string name="discount">Coupon discount</string>
+    <string name="total">Total</string>
+    <string name="checkout">Checkout</string>
+    <string name="place_order">Place order</string>
+    <string name="note">Note (optional)</string>
+    <string name="contact_note">We will contact you by WhatsApp or phone to confirm your order.</string>
+    <string name="phone_error">Phone number must be 11 digits and start with 07</string>
+    <string name="fill_all">Please fill in your name, phone number and address</string>
+    <string name="use_coupon">Use a coupon (%1$d available)</string>
+    <string name="my_orders">My orders</string>
+    <string name="no_orders">No orders yet</string>
+    <string name="order_placed">Order placed. We will contact you soon to confirm it.</string>
+    <string name="st_new">Awaiting confirmation</string>
+    <string name="st_confirmed">Confirmed - being prepared</string>
+    <string name="st_delivered">Delivered</string>
+    <string name="st_cancelled">Cancelled</string>
+    <string name="coupons">Coupons</string>
 </resources>

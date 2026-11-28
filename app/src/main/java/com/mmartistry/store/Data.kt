@@ -1,6 +1,8 @@
 package com.mmartistry.store
 
+import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.google.firebase.firestore.DocumentSnapshot
@@ -10,8 +12,10 @@ data class Product(
     val descEn: String, val descAr: String, val price: Long,
     val scale: String, val brand: String, val category: String,
     val tags: List<String>, val images: List<String>,
-    val video: String, val inStock: Boolean
+    val video: String, val inStock: Boolean, val stock: Long, val unlimited: Boolean
 ) {
+    val available get() = inStock && (unlimited || stock > 0)
+    val maxQty get() = if (unlimited) 10 else minOf(stock, 99L).toInt()
     fun name(ar: Boolean) = if (ar && nameAr.isNotBlank()) nameAr else nameEn
     fun desc(ar: Boolean) = if (ar && descAr.isNotBlank()) descAr else descEn
 }
@@ -25,7 +29,9 @@ fun DocumentSnapshot.toProduct() = Product(
     (get("tags") as? List<*>)?.map { it.toString() } ?: emptyList(),
     (get("images") as? List<*>)?.map { it.toString() } ?: emptyList(),
     getString("video") ?: "",
-    getBoolean("inStock") ?: true
+    getBoolean("inStock") ?: true,
+    getLong("stock") ?: 0L,
+    getBoolean("unlimited") ?: (getLong("stock") == null)
 )
 
 // Arabic names for categories/tags/brands. Built-in ones plus the ones the admin
@@ -38,3 +44,55 @@ val builtInAr = mapOf(
 var arLabels by mutableStateOf(builtInAr)
 
 fun label(s: String, ar: Boolean) = if (ar) arLabels[s.lowercase()] ?: s else s
+
+data class ShopConfig(
+    val shippingFee: Long = 5000L, val couponType: String = "freeShipping", val couponValue: Long = 0L,
+    val couponEn: String = "Free shipping", val couponAr: String = "شحن مجاني"
+) {
+    fun couponName(ar: Boolean) = if (ar) couponAr else couponEn
+    fun discount(subtotal: Long): Long = when (couponType) {
+        "amountOff" -> minOf(couponValue, subtotal)
+        "percentOff" -> subtotal * couponValue / 100
+        else -> shippingFee
+    }
+}
+
+fun DocumentSnapshot?.toShop(): ShopConfig {
+    if (this == null || !this.exists()) return ShopConfig()
+    return ShopConfig(
+        getLong("shippingFee") ?: 5000L, getString("couponType") ?: "freeShipping", getLong("couponValue") ?: 0L,
+        getString("couponNameEn") ?: "Free shipping", getString("couponNameAr") ?: "شحن مجاني"
+    )
+}
+
+// Cart kept on the phone (id:quantity pairs).
+class Cart(private val prefs: SharedPreferences) {
+    val items = mutableStateMapOf<String, Int>()
+    init {
+        prefs.getString("cart", "")!!.split(",").forEach {
+            val a = it.split(":")
+            if (a.size == 2) items[a[0]] = a[1].toIntOrNull() ?: 1
+        }
+    }
+    private fun save() {
+        prefs.edit().putString("cart", items.entries.joinToString(",") { "${it.key}:${it.value}" }).apply()
+    }
+    fun set(id: String, q: Int) {
+        if (q <= 0) {
+            items.remove(id)
+        } else {
+            items[id] = q
+        }
+        save()
+    }
+    fun clear() {
+        items.clear()
+        save()
+    }
+    val count get() = items.values.sum()
+}
+
+fun normPhone(s: String): String =
+    s.map { c -> if (c in '٠'..'٩') '0' + (c - '٠') else c }.filter { it.isDigit() }.joinToString("")
+
+fun validPhone(s: String) = Regex("^07[0-9]{9}$").matches(s)
