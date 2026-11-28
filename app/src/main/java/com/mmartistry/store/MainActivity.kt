@@ -6,6 +6,9 @@ import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -59,6 +62,11 @@ fun App() {
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.systemBarsPadding().padding(horizontal = 12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (onAccount || selected != null) {
+                    IconButton({ if (selected != null) selected = null else onAccount = false }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                    }
+                }
                 Text(
                     stringResource(R.string.app_name),
                     style = MaterialTheme.typography.titleLarge,
@@ -69,8 +77,10 @@ fun App() {
                         LocaleListCompat.forLanguageTags(if (ar) "en" else "ar")
                     )
                 }) { Text(stringResource(R.string.lang_switch)) }
-                TextButton({ onAccount = !onAccount; selected = null }) {
-                    Text(stringResource(if (onAccount) R.string.shop else R.string.account))
+                if (onAccount) {
+                    IconButton({ onAccount = false }) { Icon(Icons.Filled.Home, contentDescription = null) }
+                } else {
+                    TextButton({ onAccount = true; selected = null }) { Text(stringResource(R.string.account)) }
                 }
             }
             when {

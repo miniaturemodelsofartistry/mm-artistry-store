@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -79,10 +80,17 @@ fun ProductCard(p: Product, ar: Boolean, onClick: () -> Unit) {
 @Composable
 fun DetailScreen(p: Product, ar: Boolean) {
     val ctx = LocalContext.current
+    var viewer by remember { mutableStateOf<Int?>(null) }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(p.images) { AsyncImage(model = it, contentDescription = null, modifier = Modifier.height(260.dp)) }
+            itemsIndexed(p.images) { i, url ->
+                AsyncImage(
+                    model = url, contentDescription = null,
+                    modifier = Modifier.height(260.dp).clickable { viewer = i }
+                )
+            }
         }
+        viewer?.let { PhotoViewer(p.images, it) { viewer = null } }
         Text(p.name(ar), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.price, p.price), style = MaterialTheme.typography.titleMedium)
         if (!p.inStock) Text(stringResource(R.string.out_of_stock), color = MaterialTheme.colorScheme.error)
