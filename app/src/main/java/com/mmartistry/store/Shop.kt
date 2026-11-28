@@ -6,7 +6,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -52,8 +58,21 @@ fun CartScreen(
     useCoupon: Boolean, onCoupon: (Boolean) -> Unit, onCheckout: () -> Unit
 ) {
     val t = totals(products, cart, shop, useCoupon, coupons)
+    var confirmClear by remember { mutableStateOf(false) }
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text(stringResource(R.string.clear_cart_q)) },
+            text = { Text(stringResource(R.string.clear_cart_msg)) },
+            confirmButton = { Button({ cart.clear(); confirmClear = false }) { Text(stringResource(R.string.clear)) } },
+            dismissButton = { TextButton({ confirmClear = false }) { Text(stringResource(R.string.cancel)) } }
+        )
+    }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (t.lines.isEmpty()) item { Text(stringResource(R.string.cart_empty)) }
+        if (t.lines.isNotEmpty()) item {
+            TextButton({ confirmClear = true }) { Text(stringResource(R.string.clear_cart)) }
+        }
         items(t.lines, key = { it.first.id }) { (p, q) ->
             Card(Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -159,46 +178,64 @@ fun CheckoutScreen(
 }
 
 @Composable
-fun statusText(s: String) = stringResource(
-    when (s) {
-        "confirmed" -> R.string.st_confirmed
-        "delivered" -> R.string.st_delivered
-        "cancelled" -> R.string.st_cancelled
-        else -> R.string.st_new
-    }
-)
-
-fun statusFrac(s: String) = when (s) {
-    "confirmed" -> 0.6f
-    "delivered" -> 1f
-    "cancelled" -> 0f
-    else -> 0.25f
+fun AddedDialog(name: String, onCart: () -> Unit, onContinue: () -> Unit) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val s by animateFloatAsState(
+        if (shown) 1f else 0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy), label = "check"
+    )
+    AlertDialog(
+        onDismissRequest = onContinue,
+        icon = {
+            Icon(
+                Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(48.dp).graphicsLayer { scaleX = s; scaleY = s }
+            )
+        },
+        title = { Text(stringResource(R.string.added)) },
+        text = { Text(name) },
+        confirmButton = { Button(onCart) { Text(stringResource(R.string.go_to_cart)) } },
+        dismissButton = { TextButton(onContinue) { Text(stringResource(R.string.continue_shopping)) } }
+    )
 }
 
 @Composable
-fun OrdersScreen(db: FirebaseFirestore, user: FirebaseUser?, ar: Boolean, notice: String) {
-    var orders by remember { mutableStateOf(listOf<DocumentSnapshot>()) }
-    DisposableEffect(user?.uid) {
-        val uid = user?.uid
-        val r = if (uid != null) {
-            db.collection("orders").whereEqualTo("uid", uid).addSnapshotListener { s, _ ->
-                if (s != null) orders = s.documents.sortedByDescending { it.getTimestamp("createdAt")?.seconds ?: Long.MAX_VALUE }
-            }
-        } else null
-        onDispose { r?.remove() }
+fun OrderSteps(status: String) {
+    val idx = listOf("new", "confirmed", "ontheway", "delivered").indexOf(status)
+    val prog by animateFloatAsState(if (idx < 0) 0f else (idx + 1) / 4f, label = "orderProgress")
+    if (idx < 0) {
+        Text(stringResource(R.string.st_cancelled), color = MaterialTheme.colorScheme.error)
+    } else {
+        LinearProgressIndicator(progress = { prog }, modifier = Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth()) {
+            listOf(R.string.st_new, R.string.st_confirmed, R.string.st_ontheway, R.string.st_delivered)
+                .forEachIndexed { i, r ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            if (i <= idx) "●" else "○",
+                            color = if (i <= idx) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                        )
+                        Text(stringResource(r), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                    }
+                }
+        }
     }
+}
+
+@Composable
+fun OrdersScreen(orders: List<DocumentSnapshot>, ar: Boolean, notice: String) {
+    val sorted = orders.sortedByDescending { it.getTimestamp("createdAt")?.seconds ?: Long.MAX_VALUE }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (notice.isNotBlank()) item { Text(notice, color = MaterialTheme.colorScheme.primary) }
-        if (orders.isEmpty()) item { Text(stringResource(R.string.no_orders)) }
-        items(orders, key = { it.id }) { o ->
+        if (sorted.isEmpty()) item { Text(stringResource(R.string.no_orders)) }
+        items(sorted, key = { it.id }) { o ->
             val status = o.getString("status") ?: "new"
             val date = o.getTimestamp("createdAt")?.toDate()?.let { java.text.DateFormat.getDateTimeInstance().format(it) } ?: ""
             val its = (o.get("items") as? List<*>)?.mapNotNull { it as? Map<*, *> } ?: emptyList()
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("#${o.id.takeLast(5).uppercase()}  $date", style = MaterialTheme.typography.titleSmall)
-                    Text(statusText(status), style = MaterialTheme.typography.titleMedium)
-                    LinearProgressIndicator(progress = { statusFrac(status) }, modifier = Modifier.fillMaxWidth())
+                    OrderSteps(status)
                     its.forEach { m ->
                         val n = (if (ar) m["nameAr"] as? String else null)?.ifBlank { null } ?: (m["nameEn"] as? String ?: "")
                         Text("$n × ${m["qty"]}")

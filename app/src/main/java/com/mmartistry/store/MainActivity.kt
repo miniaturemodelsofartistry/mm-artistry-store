@@ -1,8 +1,12 @@
 package com.mmartistry.store
 
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.*
@@ -21,13 +25,25 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequest
+import androidx.work.WorkManager
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import java.util.concurrent.TimeUnit
 
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+            "orders", ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequest.Builder(OrderCheckWorker::class.java, 15, TimeUnit.MINUTES)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build()
+        )
         setContent { MaterialTheme { App() } }
     }
 }
@@ -78,14 +94,32 @@ fun App() {
         val r = if (uid != null) db.collection("users").document(uid).addSnapshotListener { s, _ -> profile = s } else null
         onDispose { r?.remove() }
     }
+    var orders by remember { mutableStateOf(listOf<DocumentSnapshot>()) }
+    DisposableEffect(user?.uid) {
+        val uid = user?.uid
+        val r = if (uid != null) {
+            db.collection("orders").whereEqualTo("uid", uid).addSnapshotListener { s, _ ->
+                if (s != null) {
+                    orders = s.documents
+                    if (!s.metadata.isFromCache) syncOrderStatuses(ctx, s.documents)
+                }
+            }
+        } else null
+        onDispose { r?.remove() }
+    }
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val cart = remember { Cart(ctx.getSharedPreferences("cart", 0)) }
     var useCoupon by remember { mutableStateOf(false) }
     var screen by remember { mutableStateOf("shop") }
     var selected by remember { mutableStateOf<Product?>(null) }
     var notice by remember { mutableStateOf("") }
+    var showPoints by remember { mutableStateOf(false) }
     val placed = stringResource(R.string.order_placed)
     val ar = LocalConfiguration.current.locales[0].language == "ar"
     val coupons = profile?.getLong("coupons") ?: 0L
+    val points = profile?.getLong("points") ?: 0L
+    val u0 = user
+    val registered = u0 != null && !u0.isAnonymous
     val goBack = {
         if (selected != null) {
             selected = null
@@ -95,6 +129,27 @@ fun App() {
     }
     BackHandler(screen != "shop" || selected != null) { goBack() }
     val sel = selected
+    if (showPoints) {
+        AlertDialog(
+            onDismissRequest = { showPoints = false },
+            title = { Text(stringResource(R.string.your_points)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("★ ${points % 100} / 100")
+                    LinearProgressIndicator(progress = { (points % 100) / 100f }, modifier = Modifier.fillMaxWidth())
+                    Text("${stringResource(R.string.coupons)}: $coupons")
+                    Text(stringResource(R.string.points_how, shop.couponName(ar)))
+                    if (!registered) Text(stringResource(R.string.points_register), color = MaterialTheme.colorScheme.primary)
+                }
+            },
+            confirmButton = { TextButton({ showPoints = false }) { Text(stringResource(R.string.close)) } },
+            dismissButton = {
+                if (!registered) {
+                    Button({ showPoints = false; selected = null; screen = "account" }) { Text(stringResource(R.string.register)) }
+                }
+            }
+        )
+    }
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.systemBarsPadding().padding(horizontal = 12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -105,11 +160,12 @@ fun App() {
                     stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
                 )
+                TextButton({ showPoints = true }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("★ $points") }
                 TextButton({
                     AppCompatDelegate.setApplicationLocales(
                         LocaleListCompat.forLanguageTags(if (ar) "en" else "ar")
                     )
-                }) { Text(stringResource(R.string.lang_switch)) }
+                }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text(stringResource(R.string.lang_switch)) }
                 IconButton({ screen = "cart"; selected = null }) {
                     BadgedBox(badge = { if (cart.count > 0) Badge { Text("${cart.count}") } }) {
                         Icon(Icons.Filled.ShoppingCart, contentDescription = null)
@@ -120,15 +176,19 @@ fun App() {
                 }
             }
             when {
-                sel != null -> DetailScreen(sel, ar, cart)
+                sel != null -> DetailScreen(
+                    sel, ar, cart, db, user, profile?.getString("name") ?: "",
+                    { selected = null; screen = "cart" }, { selected = null }
+                )
                 screen == "account" -> AccountScreen(auth, db, user, tick, refresh) { notice = ""; screen = "orders" }
                 screen == "cart" -> CartScreen(products, cart, shop, ar, coupons, useCoupon, { useCoupon = it }) { screen = "checkout" }
                 screen == "checkout" -> CheckoutScreen(products, cart, shop, coupons, useCoupon, user, profile, db) {
                     useCoupon = false
                     notice = placed
                     screen = "orders"
+                    if (Build.VERSION.SDK_INT >= 33) permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
-                screen == "orders" -> OrdersScreen(db, user, ar, notice)
+                screen == "orders" -> OrdersScreen(orders, ar, notice)
                 else -> CatalogScreen(products, ar) { selected = it }
             }
         }

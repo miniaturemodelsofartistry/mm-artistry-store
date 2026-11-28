@@ -79,9 +79,13 @@ fun ProductCard(p: Product, ar: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun DetailScreen(p: Product, ar: Boolean, cart: Cart) {
+fun DetailScreen(
+    p: Product, ar: Boolean, cart: Cart, db: FirebaseFirestore, user: FirebaseUser?, displayName: String,
+    onCart: () -> Unit, onContinue: () -> Unit
+) {
     val ctx = LocalContext.current
     var viewer by remember { mutableStateOf<Int?>(null) }
+    var showAdded by remember { mutableStateOf(false) }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(p.images) { i, url ->
@@ -96,20 +100,6 @@ fun DetailScreen(p: Product, ar: Boolean, cart: Cart) {
         Text(stringResource(R.string.price, p.price), style = MaterialTheme.typography.titleMedium)
         if (!p.available) Text(stringResource(R.string.out_of_stock), color = MaterialTheme.colorScheme.error)
         Text(p.desc(ar))
-        if (p.available) {
-            var q by remember { mutableStateOf(1) }
-            var added by remember { mutableStateOf(false) }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton({ q = maxOf(1, q - 1); added = false }) { Text("−") }
-                Text("$q", style = MaterialTheme.typography.titleMedium)
-                OutlinedButton({ q = minOf(p.maxQty, q + 1); added = false }) { Text("+") }
-                Button({
-                    cart.set(p.id, minOf(p.maxQty, (cart.items[p.id] ?: 0) + q))
-                    added = true
-                }) { Text(stringResource(R.string.add_to_cart)) }
-            }
-            if (added) Text(stringResource(R.string.added), color = MaterialTheme.colorScheme.primary)
-        }
         Text(
             "${stringResource(R.string.scale)}: ${p.scale}\n" +
                 "${stringResource(R.string.brand)}: ${label(p.brand, ar)}\n" +
@@ -121,6 +111,22 @@ fun DetailScreen(p: Product, ar: Boolean, cart: Cart) {
                 Text(stringResource(R.string.video))
             }
         }
+        if (p.available) {
+            var q by remember { mutableStateOf(1) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ q = maxOf(1, q - 1) }) { Text("−") }
+                Text("$q", style = MaterialTheme.typography.titleMedium)
+                OutlinedButton({ q = minOf(p.maxQty, q + 1) }) { Text("+") }
+                Button({
+                    cart.set(p.id, minOf(p.maxQty, (cart.items[p.id] ?: 0) + q))
+                    showAdded = true
+                }) { Text(stringResource(R.string.add_to_cart)) }
+            }
+        }
+        ReviewsSection(db, user, p.id, displayName)
+    }
+    if (showAdded) {
+        AddedDialog(p.name(ar), { showAdded = false; onCart() }, { showAdded = false; onContinue() })
     }
 }
 
