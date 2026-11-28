@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "93355673316",
+    "project_id": "mm-artistry-store",
+    "storage_bucket": "mm-artistry-store.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:93355673316:android:64dad39446bd31603a4ef1",
+        "android_client_info": {
+          "package_name": "com.mmartistry.store"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCUAWLVJoWBzQEMMqGQyXIHFusgqSELVj8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

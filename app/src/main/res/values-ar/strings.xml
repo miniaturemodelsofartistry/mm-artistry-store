@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">مصغرات إبداعية</string>
+    <string name="lang_switch">English</string>
+    <string name="shop">المتجر</string>
+    <string name="account">حسابي</string>
+    <string name="email">البريد الإلكتروني</string>
+    <string name="password">كلمة المرور</string>
+    <string name="name">الاسم</string>
+    <string name="phone">رقم الهاتف</string>
+    <string name="address">العنوان</string>
+    <string name="login">تسجيل الدخول</string>
+    <string name="register">إنشاء حساب</string>
+    <string name="logout">تسجيل الخروج</string>
+    <string name="save">حفظ</string>
+    <string name="saved">تم الحفظ</string>
+    <string name="scale">المقياس</string>
+    <string name="brand">العلامة التجارية</string>
+    <string name="category">الفئة</string>
+    <string name="tags">الوسوم</string>
+    <string name="points">النقاط</string>
+    <string name="out_of_stock">غير متوفر</string>
+    <string name="video">مشاهدة الفيديو</string>
+    <string name="empty">لا توجد منتجات</string>
+    <string name="price">%1$,d د.ع</string>
+</resources>

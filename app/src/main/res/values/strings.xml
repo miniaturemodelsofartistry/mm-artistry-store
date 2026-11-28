@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">MM Artistry</string>
+    <string name="lang_switch">العربية</string>
+    <string name="shop">Shop</string>
+    <string name="account">Account</string>
+    <string name="email">Email</string>
+    <string name="password">Password</string>
+    <string name="name">Name</string>
+    <string name="phone">Phone number</string>
+    <string name="address">Address</string>
+    <string name="login">Log in</string>
+    <string name="register">Create account</string>
+    <string name="logout">Log out</string>
+    <string name="save">Save</string>
+    <string name="saved">Saved</string>
+    <string name="scale">Scale</string>
+    <string name="brand">Brand</string>
+    <string name="category">Category</string>
+    <string name="tags">Tags</string>
+    <string name="points">Points</string>
+    <string name="out_of_stock">Out of stock</string>
+    <string name="video">Watch video</string>
+    <string name="empty">No items found</string>
+    <string name="price">%1$,d IQD</string>
+</resources>
