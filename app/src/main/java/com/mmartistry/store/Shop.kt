@@ -13,6 +13,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.*
@@ -57,7 +58,7 @@ fun Line(label: String, value: String, bold: Boolean = false) {
 @Composable
 fun CartScreen(
     products: List<Product>, cart: Cart, shop: ShopConfig, ar: Boolean, coupons: Long,
-    useCoupon: Boolean, onCoupon: (Boolean) -> Unit, onCheckout: () -> Unit
+    useCoupon: Boolean, onCoupon: (Boolean) -> Unit, onCheckout: () -> Unit, onShop: () -> Unit
 ) {
     val t = totals(products, cart, shop, useCoupon, coupons)
     var confirmClear by remember { mutableStateOf(false) }
@@ -71,7 +72,21 @@ fun CartScreen(
         )
     }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (t.lines.isEmpty()) item { Text(stringResource(R.string.cart_empty)) }
+        if (t.lines.isEmpty()) item {
+            Column(
+                Modifier.fillParentMaxSize(), verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(
+                    Icons.Filled.ShoppingCart, contentDescription = null,
+                    modifier = Modifier.size(96.dp), tint = MaterialTheme.colorScheme.outline
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(stringResource(R.string.cart_empty), style = MaterialTheme.typography.headlineSmall)
+                Spacer(Modifier.height(12.dp))
+                Button(onShop) { Text(stringResource(R.string.continue_shopping)) }
+            }
+        }
         if (t.lines.isNotEmpty()) item {
             TextButton({ confirmClear = true }) { Text(stringResource(R.string.clear_cart)) }
         }

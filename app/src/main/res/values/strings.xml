@@ -88,4 +88,5 @@
     <string name="tab_progress">In progress</string>
     <string name="tab_done">Done</string>
     <string name="tab_cancelled">Cancelled</string>
+    <string name="clear_filters">Clear all filters</string>
 </resources>

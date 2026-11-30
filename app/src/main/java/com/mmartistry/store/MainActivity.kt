@@ -131,10 +131,7 @@ fun App() {
         }
         selected = null
         screen = "shop"
-        scope.launch {
-            listState.scrollToItem(0)
-            gridState.scrollToItem(0)
-        }
+        scope.launch { if (catalog.grid) gridState.scrollToItem(0) else listState.scrollToItem(0) }
     }
     val ar = LocalConfiguration.current.locales[0].language == "ar"
     val coupons = profile?.getLong("coupons") ?: 0L
@@ -191,6 +188,16 @@ fun App() {
                 }) { Text(stringResource(R.string.lang_switch)) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                BarItem(
+                    stringResource(R.string.lbl_home),
+                    {
+                        if (screen == "shop" && selected == null) {
+                            scope.launch { if (catalog.grid) gridState.animateScrollToItem(0) else listState.animateScrollToItem(0) }
+                        }
+                        screen = "shop"
+                        selected = null
+                    }
+                ) { Icon(Icons.Filled.Home, contentDescription = null) }
                 BarItem(stringResource(R.string.lbl_points), { showPoints = true }) {
                     Text("★ $points", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 }
@@ -200,11 +207,8 @@ fun App() {
                         Icon(Icons.Filled.ShoppingCart, contentDescription = null)
                     }
                 }
-                BarItem(
-                    stringResource(if (screen == "account") R.string.lbl_home else R.string.lbl_account),
-                    { screen = if (screen == "account") "shop" else "account"; selected = null }
-                ) {
-                    Icon(if (screen == "account") Icons.Filled.Home else Icons.Filled.Person, contentDescription = null)
+                BarItem(stringResource(R.string.lbl_account), { screen = "account"; selected = null }) {
+                    Icon(Icons.Filled.Person, contentDescription = null)
                 }
             }
             HorizontalDivider()
@@ -214,7 +218,7 @@ fun App() {
                     { selected = null; screen = "cart" }, { selected = null }, applyFilter
                 )
                 screen == "account" -> AccountScreen(auth, db, user, tick, refresh) { screen = "orders" }
-                screen == "cart" -> CartScreen(products, cart, shop, ar, coupons, useCoupon, { useCoupon = it }) { screen = "checkout" }
+                screen == "cart" -> CartScreen(products, cart, shop, ar, coupons, useCoupon, { useCoupon = it }, { screen = "checkout" }, { screen = "shop" })
                 screen == "checkout" -> CheckoutScreen(products, cart, shop, coupons, useCoupon, user, profile, db) {
                     useCoupon = false
                     orderDone = true
@@ -230,7 +234,7 @@ fun App() {
 @Composable
 fun BarItem(label: String, onClick: () -> Unit, icon: @Composable () -> Unit) {
     Column(
-        Modifier.clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 4.dp),
+        Modifier.clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(Modifier.height(28.dp), contentAlignment = Alignment.Center) { icon() }

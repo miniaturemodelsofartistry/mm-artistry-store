@@ -60,10 +60,10 @@
     <string name="close">إغلاق</string>
     <string name="go_to_cart">الذهاب إلى السلة</string>
     <string name="continue_shopping">متابعة التسوق</string>
-    <string name="clear_cart">إفراغ السلة</string>
-    <string name="clear_cart_q">إفراغ السلة؟</string>
+    <string name="clear_cart">تفريغ السلة</string>
+    <string name="clear_cart_q">تفريغ السلة؟</string>
     <string name="clear_cart_msg">ستتم إزالة جميع المنتجات من سلتك.</string>
-    <string name="clear">إفراغ</string>
+    <string name="clear">تفريغ</string>
     <string name="cancel">إلغاء</string>
     <string name="reviews">التقييمات</string>
     <string name="no_reviews">لا توجد تقييمات بعد</string>
@@ -88,4 +88,5 @@
     <string name="tab_progress">قيد التنفيذ</string>
     <string name="tab_done">مكتملة</string>
     <string name="tab_cancelled">ملغاة</string>
+    <string name="clear_filters">مسح كل عوامل التصفية</string>
 </resources>

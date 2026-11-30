@@ -35,6 +35,14 @@ class CatalogState(private val prefs: SharedPreferences) {
     var brand by mutableStateOf<String?>(null)
     var cat by mutableStateOf<String?>(null)
     var tags by mutableStateOf(setOf<String>())
+    val hasFilters get() = query.isNotBlank() || scale != null || brand != null || cat != null || tags.isNotEmpty()
+    fun clearAll() {
+        query = ""
+        scale = null
+        brand = null
+        cat = null
+        tags = emptySet()
+    }
     fun chooseGrid(v: Boolean) {
         grid = v
         prefs.edit().putBoolean("grid", v).apply()
@@ -134,13 +142,13 @@ fun CatalogScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) { CatalogHeader(products, ar, st) }
-                if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.empty)) }
+                if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { EmptyResults(st) }
                 items(shown, key = { it.id }) { p -> GridCard(p, ar) { onOpen(p) } }
             }
         } else {
             LazyColumn(Modifier.fillMaxSize(), state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item { CatalogHeader(products, ar, st) }
-                if (shown.isEmpty()) item { Text(stringResource(R.string.empty)) }
+                if (shown.isEmpty()) item { EmptyResults(st) }
                 items(shown, key = { it.id }) { p -> ProductCard(p, ar) { onOpen(p) } }
             }
         }
@@ -151,6 +159,21 @@ fun CatalogScreen(
                 },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)
             ) { Text("↑") }
+        }
+    }
+}
+
+@Composable
+fun EmptyResults(st: CatalogState) {
+    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(
+            Icons.Filled.Search, contentDescription = null,
+            modifier = Modifier.size(56.dp), tint = MaterialTheme.colorScheme.outline
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.empty), style = MaterialTheme.typography.titleMedium)
+        if (st.hasFilters) {
+            TextButton({ st.clearAll() }) { Text(stringResource(R.string.clear_filters)) }
         }
     }
 }

@@ -27,10 +27,15 @@ import com.google.firebase.firestore.FirebaseFirestore
 @Composable
 fun Chips(title: String, options: List<String>, chosen: Set<String>, ar: Boolean, onToggle: (String) -> Unit) {
     if (options.isEmpty()) return
-    Text(title, style = MaterialTheme.typography.labelMedium)
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(options) { o ->
-            FilterChip(selected = o in chosen, onClick = { onToggle(o) }, label = { Text(label(o, ar)) })
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            title, style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.widthIn(min = 56.dp, max = 96.dp).padding(end = 8.dp)
+        )
+        LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(options) { o ->
+                FilterChip(selected = o in chosen, onClick = { onToggle(o) }, label = { Text(label(o, ar)) })
+            }
         }
     }
 }

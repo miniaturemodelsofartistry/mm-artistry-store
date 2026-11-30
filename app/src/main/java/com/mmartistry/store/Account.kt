@@ -131,7 +131,6 @@ fun AccountScreen(auth: FirebaseAuth, db: FirebaseFirestore, user: FirebaseUser?
             Text(user?.email ?: "")
         }
         if (user != null) Profile(db, user)
-        if (user != null) OutlinedButton(onOrders) { Text(stringResource(R.string.my_orders)) }
         if (!guest) OutlinedButton({ auth.signOut() }) { Text(stringResource(R.string.logout)) }
     }
 }
