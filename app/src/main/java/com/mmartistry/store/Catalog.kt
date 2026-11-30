@@ -35,7 +35,7 @@ class CatalogState(private val prefs: SharedPreferences) {
     var brand by mutableStateOf<String?>(null)
     var cat by mutableStateOf<String?>(null)
     var tags by mutableStateOf(setOf<String>())
-    fun setGrid(v: Boolean) {
+    fun chooseGrid(v: Boolean) {
         grid = v
         prefs.edit().putBoolean("grid", v).apply()
     }
@@ -69,7 +69,7 @@ fun CatalogHeader(products: List<Product>, ar: Boolean, st: CatalogState) {
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SortMenu(st)
-            OutlinedButton({ st.setGrid(!st.grid) }) { Text(if (st.grid) "☰" else "▦") }
+            OutlinedButton({ st.chooseGrid(!st.grid) }) { Text(if (st.grid) "☰" else "▦") }
         }
         Chips(stringResource(R.string.scale), products.map { it.scale }.filter { it.isNotBlank() }.distinct().sorted(), setOfNotNull(st.scale), ar) {
             st.scale = if (st.scale == it) null else it
