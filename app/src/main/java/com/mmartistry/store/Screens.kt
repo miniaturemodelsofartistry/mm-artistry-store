@@ -36,30 +36,6 @@ fun Chips(title: String, options: List<String>, chosen: Set<String>, ar: Boolean
 }
 
 @Composable
-fun CatalogScreen(products: List<Product>, ar: Boolean, onOpen: (Product) -> Unit) {
-    var scale by remember { mutableStateOf<String?>(null) }
-    var brand by remember { mutableStateOf<String?>(null) }
-    var cat by remember { mutableStateOf<String?>(null) }
-    var tags by remember { mutableStateOf(setOf<String>()) }
-    val shown = products.filter {
-        (scale == null || it.scale == scale) && (brand == null || it.brand == brand) &&
-            (cat == null || it.category == cat) && it.tags.containsAll(tags)
-    }
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Chips(stringResource(R.string.scale), products.map { it.scale }.filter { it.isNotBlank() }.distinct().sorted(), setOfNotNull(scale), ar) { scale = if (scale == it) null else it }
-                Chips(stringResource(R.string.brand), products.map { it.brand }.filter { it.isNotBlank() }.distinct().sorted(), setOfNotNull(brand), ar) { brand = if (brand == it) null else it }
-                Chips(stringResource(R.string.category), products.map { it.category }.filter { it.isNotBlank() }.distinct().sorted(), setOfNotNull(cat), ar) { cat = if (cat == it) null else it }
-                Chips(stringResource(R.string.tags), products.flatMap { it.tags }.distinct().sorted(), tags, ar) { tags = if (it in tags) tags - it else tags + it }
-            }
-        }
-        if (shown.isEmpty()) item { Text(stringResource(R.string.empty)) }
-        items(shown, key = { it.id }) { p -> ProductCard(p, ar) { onOpen(p) } }
-    }
-}
-
-@Composable
 fun ProductCard(p: Product, ar: Boolean, onClick: () -> Unit) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.padding(8.dp)) {
@@ -81,7 +57,7 @@ fun ProductCard(p: Product, ar: Boolean, onClick: () -> Unit) {
 @Composable
 fun DetailScreen(
     p: Product, ar: Boolean, cart: Cart, db: FirebaseFirestore, user: FirebaseUser?, displayName: String,
-    onCart: () -> Unit, onContinue: () -> Unit
+    onCart: () -> Unit, onContinue: () -> Unit, onFilter: (String, String) -> Unit
 ) {
     val ctx = LocalContext.current
     var viewer by remember { mutableStateOf<Int?>(null) }
@@ -100,12 +76,14 @@ fun DetailScreen(
         Text(stringResource(R.string.price, p.price), style = MaterialTheme.typography.titleMedium)
         if (!p.available) Text(stringResource(R.string.out_of_stock), color = MaterialTheme.colorScheme.error)
         Text(p.desc(ar))
-        Text(
-            "${stringResource(R.string.scale)}: ${p.scale}\n" +
-                "${stringResource(R.string.brand)}: ${label(p.brand, ar)}\n" +
-                "${stringResource(R.string.category)}: ${label(p.category, ar)}"
-        )
-        if (p.tags.isNotEmpty()) Text(p.tags.joinToString(" · ") { label(it, ar) })
+        CharRow(stringResource(R.string.scale), p.scale) { onFilter("scale", p.scale) }
+        CharRow(stringResource(R.string.brand), label(p.brand, ar)) { onFilter("brand", p.brand) }
+        CharRow(stringResource(R.string.category), label(p.category, ar)) { onFilter("category", p.category) }
+        if (p.tags.isNotEmpty()) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(p.tags) { t -> AssistChip({ onFilter("tag", t) }, { Text(label(t, ar)) }) }
+            }
+        }
         if (p.video.isNotBlank()) {
             Button({ ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(p.video))) }) {
                 Text(stringResource(R.string.video))
@@ -137,4 +115,13 @@ fun Field(text: String, value: String, password: Boolean = false, onChange: (Str
         visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         modifier = Modifier.fillMaxWidth()
     )
+}
+
+@Composable
+fun CharRow(title: String, value: String, onClick: () -> Unit) {
+    if (value.isBlank()) return
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("$title:")
+        AssistChip(onClick, { Text(value) })
+    }
 }

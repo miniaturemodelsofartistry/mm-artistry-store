@@ -2,7 +2,9 @@ package com.mmartistry.store
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -85,7 +87,7 @@ fun CartScreen(
                         Text(p.name(ar), style = MaterialTheme.typography.titleSmall)
                         Text(money(p.price))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton({ cart.set(p.id, q - 1) }) { Text("−") }
+                            TextButton({ cart.set(p.id, maxOf(1, q - 1)) }) { Text("−") }
                             Text("$q")
                             TextButton({ cart.set(p.id, minOf(p.maxQty, q + 1)) }) { Text("+") }
                         }
@@ -223,13 +225,51 @@ fun OrderSteps(status: String) {
 }
 
 @Composable
+fun OrderPlacedDialog(onOrders: () -> Unit, onHome: () -> Unit) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val s by animateFloatAsState(
+        if (shown) 1f else 0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy), label = "placed"
+    )
+    AlertDialog(
+        onDismissRequest = onHome,
+        icon = {
+            Icon(
+                Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(56.dp).graphicsLayer { scaleX = s; scaleY = s }
+            )
+        },
+        title = { Text(stringResource(R.string.order_placed_title)) },
+        text = { Text(stringResource(R.string.order_placed)) },
+        confirmButton = { Button(onOrders) { Text(stringResource(R.string.my_orders)) } },
+        dismissButton = { TextButton(onHome) { Text(stringResource(R.string.go_home)) } }
+    )
+}
+
+@Composable
 fun OrdersScreen(orders: List<DocumentSnapshot>, ar: Boolean, notice: String) {
+    var tab by remember { mutableStateOf(0) }
+    fun st(o: DocumentSnapshot) = o.getString("status") ?: "new"
+    fun inTab(o: DocumentSnapshot, t: Int) = when (t) {
+        0 -> st(o) == "new" || st(o) == "confirmed" || st(o) == "ontheway"
+        1 -> st(o) == "delivered"
+        else -> st(o) == "cancelled"
+    }
     val sorted = orders.sortedByDescending { it.getTimestamp("createdAt")?.seconds ?: Long.MAX_VALUE }
+        .filter { inTab(it, tab) }
+    val tabNames = listOf(R.string.tab_progress, R.string.tab_done, R.string.tab_cancelled)
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                itemsIndexed(tabNames) { i, r ->
+                    FilterChip(tab == i, { tab = i }, { Text("${stringResource(r)} (${orders.count { inTab(it, i) }})") })
+                }
+            }
+        }
         if (notice.isNotBlank()) item { Text(notice, color = MaterialTheme.colorScheme.primary) }
         if (sorted.isEmpty()) item { Text(stringResource(R.string.no_orders)) }
         items(sorted, key = { it.id }) { o ->
-            val status = o.getString("status") ?: "new"
+            val status = st(o)
             val date = o.getTimestamp("createdAt")?.toDate()?.let { java.text.DateFormat.getDateTimeInstance().format(it) } ?: ""
             val its = (o.get("items") as? List<*>)?.mapNotNull { it as? Map<*, *> } ?: emptyList()
             Card(Modifier.fillMaxWidth()) {

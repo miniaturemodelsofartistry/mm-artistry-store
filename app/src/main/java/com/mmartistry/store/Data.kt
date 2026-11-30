@@ -12,7 +12,8 @@ data class Product(
     val descEn: String, val descAr: String, val price: Long,
     val scale: String, val brand: String, val category: String,
     val tags: List<String>, val images: List<String>,
-    val video: String, val inStock: Boolean, val stock: Long, val unlimited: Boolean
+    val video: String, val inStock: Boolean, val stock: Long, val unlimited: Boolean,
+    val hiddenTags: List<String>
 ) {
     val available get() = inStock && (unlimited || stock > 0)
     val maxQty get() = if (unlimited) 10 else minOf(stock, 99L).toInt()
@@ -31,7 +32,8 @@ fun DocumentSnapshot.toProduct() = Product(
     getString("video") ?: "",
     getBoolean("inStock") ?: true,
     getLong("stock") ?: 0L,
-    getBoolean("unlimited") ?: (getLong("stock") == null)
+    getBoolean("unlimited") ?: (getLong("stock") == null),
+    (get("hiddenTags") as? List<*>)?.map { it.toString() } ?: emptyList()
 )
 
 // Arabic names for categories/tags/brands. Built-in ones plus the ones the admin
@@ -96,3 +98,27 @@ fun normPhone(s: String): String =
     s.map { c -> if (c in '٠'..'٩') '0' + (c - '٠') else c }.filter { it.isDigit() }.joinToString("")
 
 fun validPhone(s: String) = Regex("^07[0-9]{9}$").matches(s)
+
+// Lower-cases and unifies Arabic spelling variants so searches match either way.
+fun norm(s: String): String {
+    val sb = StringBuilder()
+    for (c0 in s.lowercase()) {
+        val c = when (c0) {
+            'أ', 'إ', 'آ' -> 'ا'
+            'ة' -> 'ه'
+            'ى' -> 'ي'
+            in '٠'..'٩' -> '0' + (c0 - '٠')
+            else -> c0
+        }
+        if (c == 'ـ' || c in '\u064B'..'\u065F' || c == '\u0670') continue
+        sb.append(c)
+    }
+    return sb.toString()
+}
+
+// Everything a customer may search for, including hidden tags and Arabic names.
+fun Product.searchText(): String = norm(
+    (listOf(nameEn, nameAr, brand, category, label(category, true), scale) +
+        tags + hiddenTags + tags.map { label(it, true) } + hiddenTags.map { label(it, true) })
+        .joinToString(" ")
+)

@@ -3,6 +3,7 @@ package com.mmartistry.store
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -25,6 +26,7 @@ fun ReviewsSection(db: FirebaseFirestore, user: FirebaseUser?, productId: String
     var rating by remember { mutableStateOf(5) }
     var text by remember { mutableStateOf("") }
     var err by remember { mutableStateOf("") }
+    var anonymous by remember { mutableStateOf(false) }
     val anon = stringResource(R.string.customer)
     DisposableEffect(productId) {
         val r = db.collection("reviews").whereEqualTo("productId", productId).whereEqualTo("approved", true)
@@ -57,8 +59,9 @@ fun ReviewsSection(db: FirebaseFirestore, user: FirebaseUser?, productId: String
         }
     }
     when {
-        mine?.exists() == true ->
-            Text(stringResource(if (mine?.getBoolean("approved") == true) R.string.review_thanks else R.string.review_pending))
+        mine?.exists() == true -> {
+            if (mine?.getBoolean("approved") != true) Text(stringResource(R.string.review_pending))
+        }
         bought && user != null -> {
             Text(stringResource(R.string.review_hint))
             Row { (1..5).forEach { i -> TextButton({ rating = i }) { Text(if (i <= rating) "★" else "☆") } } }
@@ -67,9 +70,13 @@ fun ReviewsSection(db: FirebaseFirestore, user: FirebaseUser?, productId: String
                 label = { Text(stringResource(R.string.write_review)) },
                 minLines = 3, modifier = Modifier.fillMaxWidth()
             )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(anonymous, { anonymous = it })
+                Text(stringResource(R.string.post_anonymously))
+            }
             if (err.isNotBlank()) Text(err, color = MaterialTheme.colorScheme.error)
             Button({
-                val n = displayName.trim().split(" ").firstOrNull { it.isNotBlank() } ?: anon
+                val n = if (anonymous) anon else (displayName.trim().split(" ").firstOrNull { it.isNotBlank() } ?: anon)
                 db.collection("reviews").document("${productId}_${user.uid}").set(
                     mapOf(
                         "productId" to productId, "uid" to user.uid, "name" to n.take(60),

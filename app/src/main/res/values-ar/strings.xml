@@ -73,4 +73,19 @@
     <string name="write_review">تقييمك (اختياري)</string>
     <string name="submit_review">إرسال التقييم</string>
     <string name="customer">عميل</string>
+    <string name="lbl_points">النقاط</string>
+    <string name="lbl_orders">طلباتي</string>
+    <string name="lbl_cart">السلة</string>
+    <string name="lbl_account">حسابي</string>
+    <string name="lbl_home">الرئيسية</string>
+    <string name="search">ابحث عن المنتجات</string>
+    <string name="sort_default">الترتيب الافتراضي</string>
+    <string name="sort_asc">السعر: من الأقل إلى الأعلى</string>
+    <string name="sort_desc">السعر: من الأعلى إلى الأقل</string>
+    <string name="post_anonymously">النشر بدون ذكر الاسم</string>
+    <string name="order_placed_title">تم إرسال الطلب</string>
+    <string name="go_home">الصفحة الرئيسية</string>
+    <string name="tab_progress">قيد التنفيذ</string>
+    <string name="tab_done">مكتملة</string>
+    <string name="tab_cancelled">ملغاة</string>
 </resources>

@@ -9,7 +9,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Home
@@ -34,6 +37,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -112,9 +116,26 @@ fun App() {
     var useCoupon by remember { mutableStateOf(false) }
     var screen by remember { mutableStateOf("shop") }
     var selected by remember { mutableStateOf<Product?>(null) }
-    var notice by remember { mutableStateOf("") }
     var showPoints by remember { mutableStateOf(false) }
-    val placed = stringResource(R.string.order_placed)
+    var orderDone by remember { mutableStateOf(false) }
+    val catalog = remember { CatalogState(ctx.getSharedPreferences("ui", 0)) }
+    val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
+    val applyFilter: (String, String) -> Unit = { kind, value ->
+        when (kind) {
+            "scale" -> catalog.scale = value
+            "brand" -> catalog.brand = value
+            "category" -> catalog.cat = value
+            else -> catalog.tags = catalog.tags + value
+        }
+        selected = null
+        screen = "shop"
+        scope.launch {
+            listState.scrollToItem(0)
+            gridState.scrollToItem(0)
+        }
+    }
     val ar = LocalConfiguration.current.locales[0].language == "ar"
     val coupons = profile?.getLong("coupons") ?: 0L
     val points = profile?.getLong("points") ?: 0L
@@ -150,6 +171,9 @@ fun App() {
             }
         )
     }
+    if (orderDone) {
+        OrderPlacedDialog({ orderDone = false; screen = "orders" }, { orderDone = false; screen = "shop" })
+    }
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.systemBarsPadding().padding(horizontal = 12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -160,37 +184,56 @@ fun App() {
                     stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
                 )
-                TextButton({ showPoints = true }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("★ $points") }
                 TextButton({
                     AppCompatDelegate.setApplicationLocales(
                         LocaleListCompat.forLanguageTags(if (ar) "en" else "ar")
                     )
-                }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text(stringResource(R.string.lang_switch)) }
-                IconButton({ screen = "cart"; selected = null }) {
+                }) { Text(stringResource(R.string.lang_switch)) }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                BarItem(stringResource(R.string.lbl_points), { showPoints = true }) {
+                    Text("★ $points", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                }
+                BarItem(stringResource(R.string.lbl_orders), { screen = "orders"; selected = null }) { Text("📦") }
+                BarItem(stringResource(R.string.lbl_cart), { screen = "cart"; selected = null }) {
                     BadgedBox(badge = { if (cart.count > 0) Badge { Text("${cart.count}") } }) {
                         Icon(Icons.Filled.ShoppingCart, contentDescription = null)
                     }
                 }
-                IconButton({ screen = if (screen == "account") "shop" else "account"; selected = null }) {
+                BarItem(
+                    stringResource(if (screen == "account") R.string.lbl_home else R.string.lbl_account),
+                    { screen = if (screen == "account") "shop" else "account"; selected = null }
+                ) {
                     Icon(if (screen == "account") Icons.Filled.Home else Icons.Filled.Person, contentDescription = null)
                 }
             }
+            HorizontalDivider()
             when {
                 sel != null -> DetailScreen(
                     sel, ar, cart, db, user, profile?.getString("name") ?: "",
-                    { selected = null; screen = "cart" }, { selected = null }
+                    { selected = null; screen = "cart" }, { selected = null }, applyFilter
                 )
-                screen == "account" -> AccountScreen(auth, db, user, tick, refresh) { notice = ""; screen = "orders" }
+                screen == "account" -> AccountScreen(auth, db, user, tick, refresh) { screen = "orders" }
                 screen == "cart" -> CartScreen(products, cart, shop, ar, coupons, useCoupon, { useCoupon = it }) { screen = "checkout" }
                 screen == "checkout" -> CheckoutScreen(products, cart, shop, coupons, useCoupon, user, profile, db) {
                     useCoupon = false
-                    notice = placed
-                    screen = "orders"
+                    orderDone = true
                     if (Build.VERSION.SDK_INT >= 33) permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
-                screen == "orders" -> OrdersScreen(orders, ar, notice)
-                else -> CatalogScreen(products, ar) { selected = it }
+                screen == "orders" -> OrdersScreen(orders, ar, "")
+                else -> CatalogScreen(products, ar, catalog, listState, gridState) { selected = it }
             }
         }
+    }
+}
+
+@Composable
+fun BarItem(label: String, onClick: () -> Unit, icon: @Composable () -> Unit) {
+    Column(
+        Modifier.clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(Modifier.height(28.dp), contentAlignment = Alignment.Center) { icon() }
+        Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
     }
 }

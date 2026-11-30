@@ -73,4 +73,19 @@
     <string name="write_review">Your review (optional)</string>
     <string name="submit_review">Submit review</string>
     <string name="customer">Customer</string>
+    <string name="lbl_points">Points</string>
+    <string name="lbl_orders">Orders</string>
+    <string name="lbl_cart">Cart</string>
+    <string name="lbl_account">Account</string>
+    <string name="lbl_home">Home</string>
+    <string name="search">Search products</string>
+    <string name="sort_default">Default order</string>
+    <string name="sort_asc">Price: low to high</string>
+    <string name="sort_desc">Price: high to low</string>
+    <string name="post_anonymously">Post anonymously</string>
+    <string name="order_placed_title">Order placed</string>
+    <string name="go_home">Go home</string>
+    <string name="tab_progress">In progress</string>
+    <string name="tab_done">Done</string>
+    <string name="tab_cancelled">Cancelled</string>
 </resources>

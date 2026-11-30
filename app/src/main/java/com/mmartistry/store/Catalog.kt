@@ -1,0 +1,156 @@
+package com.mmartistry.store
+
+import android.content.SharedPreferences
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
+
+// Search, sort, view mode and filters live here so they survive opening a product and coming back.
+class CatalogState(private val prefs: SharedPreferences) {
+    var query by mutableStateOf("")
+    var sort by mutableStateOf("default")
+    var grid by mutableStateOf(prefs.getBoolean("grid", false))
+    var scale by mutableStateOf<String?>(null)
+    var brand by mutableStateOf<String?>(null)
+    var cat by mutableStateOf<String?>(null)
+    var tags by mutableStateOf(setOf<String>())
+    fun setGrid(v: Boolean) {
+        grid = v
+        prefs.edit().putBoolean("grid", v).apply()
+    }
+}
+
+@Composable
+fun SortMenu(st: CatalogState) {
+    var open by remember { mutableStateOf(false) }
+    val opts = listOf("default" to R.string.sort_default, "asc" to R.string.sort_asc, "desc" to R.string.sort_desc)
+    Box {
+        OutlinedButton({ open = true }) { Text(stringResource(opts.first { it.first == st.sort }.second)) }
+        DropdownMenu(open, { open = false }) {
+            opts.forEach { (k, r) -> DropdownMenuItem({ Text(stringResource(r)) }, { st.sort = k; open = false }) }
+        }
+    }
+}
+
+@Composable
+fun CatalogHeader(products: List<Product>, ar: Boolean, st: CatalogState) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedTextField(
+            value = st.query, onValueChange = { st.query = it }, singleLine = true,
+            label = { Text(stringResource(R.string.search)) },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            trailingIcon = {
+                if (st.query.isNotEmpty()) {
+                    IconButton({ st.query = "" }) { Icon(Icons.Filled.Close, contentDescription = null) }
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SortMenu(st)
+            OutlinedButton({ st.setGrid(!st.grid) }) { Text(if (st.grid) "☰" else "▦") }
+        }
+        Chips(stringResource(R.string.scale), products.map { it.scale }.filter { it.isNotBlank() }.distinct().sorted(), setOfNotNull(st.scale), ar) {
+            st.scale = if (st.scale == it) null else it
+        }
+        Chips(stringResource(R.string.brand), products.map { it.brand }.filter { it.isNotBlank() }.distinct().sorted(), setOfNotNull(st.brand), ar) {
+            st.brand = if (st.brand == it) null else it
+        }
+        Chips(stringResource(R.string.category), products.map { it.category }.filter { it.isNotBlank() }.distinct().sorted(), setOfNotNull(st.cat), ar) {
+            st.cat = if (st.cat == it) null else it
+        }
+        if (st.tags.isNotEmpty()) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(st.tags.toList()) { t ->
+                    FilterChip(true, { st.tags = st.tags - t }, { Text("${label(t, ar)}  ✕") })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun GridCard(p: Product, ar: Boolean, onClick: () -> Unit) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Column {
+            AsyncImage(
+                model = p.images.firstOrNull(), contentDescription = null,
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f), contentScale = ContentScale.Crop
+            )
+            Column(Modifier.padding(8.dp)) {
+                Text(p.name(ar), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.price, p.price))
+                if (!p.available) {
+                    Text(stringResource(R.string.out_of_stock), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CatalogScreen(
+    products: List<Product>, ar: Boolean, st: CatalogState,
+    listState: LazyListState, gridState: LazyGridState, onOpen: (Product) -> Unit
+) {
+    val words = norm(st.query).split(" ").filter { it.isNotBlank() }
+    var shown = products.filter { p ->
+        (st.scale == null || p.scale == st.scale) && (st.brand == null || p.brand == st.brand) &&
+            (st.cat == null || p.category == st.cat) && (p.tags + p.hiddenTags).containsAll(st.tags) &&
+            (words.isEmpty() || p.searchText().let { h -> words.all { h.contains(it) } })
+    }
+    shown = when (st.sort) {
+        "asc" -> shown.sortedBy { it.price }
+        "desc" -> shown.sortedByDescending { it.price }
+        else -> shown
+    }
+    val scope = rememberCoroutineScope()
+    val farDown = if (st.grid) gridState.firstVisibleItemIndex > 4 else listState.firstVisibleItemIndex > 4
+    Box(Modifier.fillMaxSize()) {
+        if (st.grid) {
+            LazyVerticalGrid(
+                GridCells.Fixed(2), Modifier.fillMaxSize(), state = gridState,
+                verticalArrangement = Arrangement.spacedBy(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item(span = { GridItemSpan(maxLineSpan) }) { CatalogHeader(products, ar, st) }
+                if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.empty)) }
+                items(shown, key = { it.id }) { p -> GridCard(p, ar) { onOpen(p) } }
+            }
+        } else {
+            LazyColumn(Modifier.fillMaxSize(), state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                item { CatalogHeader(products, ar, st) }
+                if (shown.isEmpty()) item { Text(stringResource(R.string.empty)) }
+                items(shown, key = { it.id }) { p -> ProductCard(p, ar) { onOpen(p) } }
+            }
+        }
+        if (farDown) {
+            SmallFloatingActionButton(
+                onClick = {
+                    scope.launch { if (st.grid) gridState.animateScrollToItem(0) else listState.animateScrollToItem(0) }
+                },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)
+            ) { Text("↑") }
+        }
+    }
+}
