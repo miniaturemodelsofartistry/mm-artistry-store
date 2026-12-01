@@ -42,7 +42,7 @@ fun claimBonus(db: FirebaseFirestore, uid: String) {
 }
 
 @Composable
-fun AccountScreen(auth: FirebaseAuth, db: FirebaseFirestore, user: FirebaseUser?, tick: Int, refresh: () -> Unit, onOrders: () -> Unit) {
+fun AccountScreen(auth: FirebaseAuth, db: FirebaseFirestore, user: FirebaseUser?, tick: Int, refresh: () -> Unit, onOrders: () -> Unit, onAbout: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf("") }
@@ -132,6 +132,7 @@ fun AccountScreen(auth: FirebaseAuth, db: FirebaseFirestore, user: FirebaseUser?
         }
         if (user != null) Profile(db, user)
         if (!guest) OutlinedButton({ auth.signOut() }) { Text(stringResource(R.string.logout)) }
+        OutlinedButton(onAbout, Modifier.fillMaxWidth()) { Text(stringResource(R.string.about_title)) }
     }
 }
 

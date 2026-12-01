@@ -91,7 +91,7 @@ fun CartScreen(
             TextButton({ confirmClear = true }) { Text(stringResource(R.string.clear_cart)) }
         }
         items(t.lines, key = { it.first.id }) { (p, q) ->
-            Card(Modifier.fillMaxWidth()) {
+            AppCard(Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     AsyncImage(
                         model = p.images.firstOrNull(), contentDescription = null,
@@ -287,7 +287,7 @@ fun OrdersScreen(orders: List<DocumentSnapshot>, ar: Boolean, notice: String) {
             val status = st(o)
             val date = o.getTimestamp("createdAt")?.toDate()?.let { java.text.DateFormat.getDateTimeInstance().format(it) } ?: ""
             val its = (o.get("items") as? List<*>)?.mapNotNull { it as? Map<*, *> } ?: emptyList()
-            Card(Modifier.fillMaxWidth()) {
+            AppCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("#${o.id.takeLast(5).uppercase()}  $date", style = MaterialTheme.typography.titleSmall)
                     OrderSteps(status)

@@ -89,4 +89,11 @@
     <string name="tab_done">Done</string>
     <string name="tab_cancelled">Cancelled</string>
     <string name="clear_filters">Clear all filters</string>
+    <string name="about_title">About the store</string>
+    <string name="contact_us">Contact us</string>
+    <string name="follow_us">Follow us</string>
+    <string name="call_us">Call us</string>
+    <string name="whatsapp">WhatsApp</string>
+    <string name="facebook">Facebook page</string>
+    <string name="designed_by">App designed by MMA Software</string>
 </resources>

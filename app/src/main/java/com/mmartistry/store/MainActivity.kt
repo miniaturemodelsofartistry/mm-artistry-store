@@ -3,16 +3,30 @@ package com.mmartistry.store
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Home
@@ -22,9 +36,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
@@ -42,13 +61,15 @@ import kotlinx.coroutines.launch
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        coil.Coil.setImageLoader(coil.ImageLoader.Builder(this).crossfade(true).build())
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "orders", ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequest.Builder(OrderCheckWorker::class.java, 15, TimeUnit.MINUTES)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build()
         )
-        setContent { MaterialTheme { App() } }
+        setContent { AppTheme { App() } }
     }
 }
 
@@ -92,6 +113,11 @@ fun App() {
         val r = db.document("config/shop").addSnapshotListener { s, _ -> shop = s.toShop() }
         onDispose { r.remove() }
     }
+    var about by remember { mutableStateOf(AboutConfig()) }
+    DisposableEffect(Unit) {
+        val r = db.document("config/about").addSnapshotListener { s, _ -> about = s.toAbout() }
+        onDispose { r.remove() }
+    }
     var profile by remember { mutableStateOf<DocumentSnapshot?>(null) }
     DisposableEffect(user?.uid) {
         val uid = user?.uid
@@ -113,15 +139,20 @@ fun App() {
     }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val cart = remember { Cart(ctx.getSharedPreferences("cart", 0)) }
+    val catalog = remember { CatalogState(ctx.getSharedPreferences("ui", 0)) }
+    val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
     var useCoupon by remember { mutableStateOf(false) }
     var screen by remember { mutableStateOf("shop") }
     var selected by remember { mutableStateOf<Product?>(null) }
     var showPoints by remember { mutableStateOf(false) }
     var orderDone by remember { mutableStateOf(false) }
-    val catalog = remember { CatalogState(ctx.getSharedPreferences("ui", 0)) }
-    val listState = rememberLazyListState()
-    val gridState = rememberLazyGridState()
-    val scope = rememberCoroutineScope()
+    val bounce = remember { Animatable(1f) }
+    LaunchedEffect(cart.count) {
+        bounce.snapTo(1.35f)
+        bounce.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+    }
     val applyFilter: (String, String) -> Unit = { kind, value ->
         when (kind) {
             "scale" -> catalog.scale = value
@@ -142,7 +173,11 @@ fun App() {
         if (selected != null) {
             selected = null
         } else {
-            screen = if (screen == "checkout") "cart" else "shop"
+            screen = when (screen) {
+                "checkout" -> "cart"
+                "about" -> "account"
+                else -> "shop"
+            }
         }
     }
     BackHandler(screen != "shop" || selected != null) { goBack() }
@@ -171,73 +206,130 @@ fun App() {
     if (orderDone) {
         OrderPlacedDialog({ orderDone = false; screen = "orders" }, { orderDone = false; screen = "shop" })
     }
-    Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.systemBarsPadding().padding(horizontal = 12.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (screen != "shop" || sel != null) {
-                    IconButton({ goBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) }
-                }
-                Text(
-                    stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
-                )
-                TextButton({
-                    AppCompatDelegate.setApplicationLocales(
-                        LocaleListCompat.forLanguageTags(if (ar) "en" else "ar")
+    val contentKey = if (sel != null) "detail:${sel.id}" else screen
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize()) {
+            Surface(color = MaterialTheme.colorScheme.primary, shadowElevation = 4.dp) {
+                Row(
+                    Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (screen != "shop" || sel != null) {
+                        IconButton({ goBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) }
+                    }
+                    Image(
+                        painterResource(R.drawable.logo), contentDescription = null,
+                        modifier = Modifier.size(34.dp).clip(RoundedCornerShape(8.dp))
                     )
-                }) { Text(stringResource(R.string.lang_switch)) }
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        {
+                            AppCompatDelegate.setApplicationLocales(
+                                LocaleListCompat.forLanguageTags(if (ar) "en" else "ar")
+                            )
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = Color.White)
+                    ) { Text(stringResource(R.string.lang_switch)) }
+                }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                BarItem(
-                    stringResource(R.string.lbl_home),
-                    {
+            Surface(shadowElevation = 2.dp) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    BarItem(stringResource(R.string.lbl_home), screen == "shop" && sel == null, {
                         if (screen == "shop" && selected == null) {
                             scope.launch { if (catalog.grid) gridState.animateScrollToItem(0) else listState.animateScrollToItem(0) }
                         }
                         screen = "shop"
                         selected = null
+                    }) { Icon(Icons.Filled.Home, contentDescription = null) }
+                    BarItem(stringResource(R.string.lbl_points), false, { showPoints = true }) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("★", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                " $points", color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
-                ) { Icon(Icons.Filled.Home, contentDescription = null) }
-                BarItem(stringResource(R.string.lbl_points), { showPoints = true }) {
-                    Text("★ $points", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                }
-                BarItem(stringResource(R.string.lbl_orders), { screen = "orders"; selected = null }) { Text("📦") }
-                BarItem(stringResource(R.string.lbl_cart), { screen = "cart"; selected = null }) {
-                    BadgedBox(badge = { if (cart.count > 0) Badge { Text("${cart.count}") } }) {
-                        Icon(Icons.Filled.ShoppingCart, contentDescription = null)
+                    BarItem(stringResource(R.string.lbl_orders), screen == "orders" && sel == null, { screen = "orders"; selected = null }) { Text("📦") }
+                    BarItem(
+                        stringResource(R.string.lbl_cart), (screen == "cart" || screen == "checkout") && sel == null,
+                        { screen = "cart"; selected = null }
+                    ) {
+                        BadgedBox(
+                            badge = {
+                                if (cart.count > 0) {
+                                    Badge(
+                                        containerColor = MaterialTheme.colorScheme.secondary,
+                                        contentColor = MaterialTheme.colorScheme.onSecondary
+                                    ) { Text("${cart.count}") }
+                                }
+                            },
+                            modifier = Modifier.graphicsLayer { scaleX = bounce.value; scaleY = bounce.value }
+                        ) { Icon(Icons.Filled.ShoppingCart, contentDescription = null) }
                     }
-                }
-                BarItem(stringResource(R.string.lbl_account), { screen = "account"; selected = null }) {
-                    Icon(Icons.Filled.Person, contentDescription = null)
+                    BarItem(
+                        stringResource(R.string.lbl_account), (screen == "account" || screen == "about") && sel == null,
+                        { screen = "account"; selected = null }
+                    ) { Icon(Icons.Filled.Person, contentDescription = null) }
                 }
             }
-            HorizontalDivider()
-            when {
-                sel != null -> DetailScreen(
-                    sel, ar, cart, db, user, profile?.getString("name") ?: "",
-                    { selected = null; screen = "cart" }, { selected = null }, applyFilter
-                )
-                screen == "account" -> AccountScreen(auth, db, user, tick, refresh) { screen = "orders" }
-                screen == "cart" -> CartScreen(products, cart, shop, ar, coupons, useCoupon, { useCoupon = it }, { screen = "checkout" }, { screen = "shop" })
-                screen == "checkout" -> CheckoutScreen(products, cart, shop, coupons, useCoupon, user, profile, db) {
-                    useCoupon = false
-                    orderDone = true
-                    if (Build.VERSION.SDK_INT >= 33) permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            Box(Modifier.fillMaxWidth().height(3.dp).background(MaterialTheme.colorScheme.secondary))
+            Column(Modifier.weight(1f).navigationBarsPadding().imePadding().padding(horizontal = 12.dp).padding(top = 8.dp)) {
+                AnimatedContent(
+                    targetState = contentKey,
+                    modifier = Modifier.fillMaxSize(),
+                    transitionSpec = {
+                        (fadeIn(tween(220)) + slideInHorizontally(tween(220)) { it / 10 }) togetherWith fadeOut(tween(120))
+                    },
+                    label = "screens"
+                ) { key ->
+                    when {
+                        key.startsWith("detail:") -> {
+                            val p = products.firstOrNull { it.id == key.removePrefix("detail:") }
+                            if (p != null) {
+                                DetailScreen(
+                                    p, ar, cart, db, user, profile?.getString("name") ?: "",
+                                    { selected = null; screen = "cart" }, { selected = null }, applyFilter
+                                )
+                            }
+                        }
+                        key == "account" -> AccountScreen(auth, db, user, tick, refresh, { screen = "orders" }, { screen = "about" })
+                        key == "about" -> AboutScreen(about, ar)
+                        key == "cart" -> CartScreen(
+                            products, cart, shop, ar, coupons, useCoupon, { useCoupon = it },
+                            { screen = "checkout" }, { screen = "shop" }
+                        )
+                        key == "checkout" -> CheckoutScreen(products, cart, shop, coupons, useCoupon, user, profile, db) {
+                            useCoupon = false
+                            orderDone = true
+                            if (Build.VERSION.SDK_INT >= 33) permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                        key == "orders" -> OrdersScreen(orders, ar, "")
+                        else -> CatalogScreen(products, ar, catalog, listState, gridState) { selected = it }
+                    }
                 }
-                screen == "orders" -> OrdersScreen(orders, ar, "")
-                else -> CatalogScreen(products, ar, catalog, listState, gridState) { selected = it }
             }
         }
     }
 }
 
 @Composable
-fun BarItem(label: String, onClick: () -> Unit, icon: @Composable () -> Unit) {
-    Column(
-        Modifier.clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(Modifier.height(28.dp), contentAlignment = Alignment.Center) { icon() }
-        Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+fun BarItem(label: String, active: Boolean, onClick: () -> Unit, icon: @Composable () -> Unit) {
+    val c = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    CompositionLocalProvider(LocalContentColor provides c) {
+        Column(
+            Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(Modifier.height(28.dp), contentAlignment = Alignment.Center) { icon() }
+            Text(
+                label, style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
+            )
+        }
     }
 }

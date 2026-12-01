@@ -99,8 +99,8 @@ fun CatalogHeader(products: List<Product>, ar: Boolean, st: CatalogState) {
 }
 
 @Composable
-fun GridCard(p: Product, ar: Boolean, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+fun GridCard(p: Product, ar: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    AppCard(modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column {
             AsyncImage(
                 model = p.images.firstOrNull(), contentDescription = null,
@@ -108,7 +108,7 @@ fun GridCard(p: Product, ar: Boolean, onClick: () -> Unit) {
             )
             Column(Modifier.padding(8.dp)) {
                 Text(p.name(ar), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(stringResource(R.string.price, p.price))
+                Text(stringResource(R.string.price, p.price), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 if (!p.available) {
                     Text(stringResource(R.string.out_of_stock), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
                 }
@@ -143,13 +143,13 @@ fun CatalogScreen(
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) { CatalogHeader(products, ar, st) }
                 if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { EmptyResults(st) }
-                items(shown, key = { it.id }) { p -> GridCard(p, ar) { onOpen(p) } }
+                items(shown, key = { it.id }) { p -> GridCard(p, ar, Modifier.animateItem()) { onOpen(p) } }
             }
         } else {
             LazyColumn(Modifier.fillMaxSize(), state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item { CatalogHeader(products, ar, st) }
                 if (shown.isEmpty()) item { EmptyResults(st) }
-                items(shown, key = { it.id }) { p -> ProductCard(p, ar) { onOpen(p) } }
+                items(shown, key = { it.id }) { p -> ProductCard(p, ar, Modifier.animateItem()) { onOpen(p) } }
             }
         }
         if (farDown) {
@@ -157,7 +157,9 @@ fun CatalogScreen(
                 onClick = {
                     scope.launch { if (st.grid) gridState.animateScrollToItem(0) else listState.animateScrollToItem(0) }
                 },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)
+                modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                containerColor = MaterialTheme.colorScheme.secondary,
+                contentColor = MaterialTheme.colorScheme.onSecondary
             ) { Text("↑") }
         }
     }

@@ -41,8 +41,8 @@ fun Chips(title: String, options: List<String>, chosen: Set<String>, ar: Boolean
 }
 
 @Composable
-fun ProductCard(p: Product, ar: Boolean, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+fun ProductCard(p: Product, ar: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    AppCard(modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.padding(8.dp)) {
             AsyncImage(
                 model = p.images.firstOrNull(), contentDescription = null,
@@ -52,7 +52,7 @@ fun ProductCard(p: Product, ar: Boolean, onClick: () -> Unit) {
             Column {
                 Text(p.name(ar), style = MaterialTheme.typography.titleMedium)
                 Text("${p.scale} · ${label(p.brand, ar)}")
-                Text(stringResource(R.string.price, p.price))
+                Text(stringResource(R.string.price, p.price), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 if (!p.available) Text(stringResource(R.string.out_of_stock), color = MaterialTheme.colorScheme.error)
             }
         }
@@ -78,7 +78,7 @@ fun DetailScreen(
         }
         viewer?.let { PhotoViewer(p.images, it) { viewer = null } }
         Text(p.name(ar), style = MaterialTheme.typography.headlineSmall)
-        Text(stringResource(R.string.price, p.price), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.price, p.price), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         if (!p.available) Text(stringResource(R.string.out_of_stock), color = MaterialTheme.colorScheme.error)
         Text(p.desc(ar))
         CharRow(stringResource(R.string.scale), p.scale) { onFilter("scale", p.scale) }

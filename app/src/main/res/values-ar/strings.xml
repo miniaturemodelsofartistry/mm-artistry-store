@@ -89,4 +89,11 @@
     <string name="tab_done">مكتملة</string>
     <string name="tab_cancelled">ملغاة</string>
     <string name="clear_filters">مسح كل عوامل التصفية</string>
+    <string name="about_title">عن المتجر</string>
+    <string name="contact_us">تواصل معنا</string>
+    <string name="follow_us">تابعنا</string>
+    <string name="call_us">اتصل بنا</string>
+    <string name="whatsapp">واتساب</string>
+    <string name="facebook">صفحة فيسبوك</string>
+    <string name="designed_by">تم تصميم التطبيق بواسطة MMA Software</string>
 </resources>
