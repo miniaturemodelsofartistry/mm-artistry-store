@@ -17,6 +17,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -43,6 +45,22 @@ class CatalogState(private val prefs: SharedPreferences) {
         cat = null
         tags = emptySet()
     }
+    companion object {
+        // Keeps search, sort and filters when the app is recreated (for example after a language change).
+        fun saver(prefs: SharedPreferences): Saver<CatalogState, Any> = listSaver(
+            save = { listOf(it.query, it.sort, it.scale ?: "", it.brand ?: "", it.cat ?: "", it.tags.joinToString("\u0001")) },
+            restore = { v ->
+                CatalogState(prefs).also { s ->
+                    s.query = v[0] as String
+                    s.sort = v[1] as String
+                    s.scale = (v[2] as String).ifEmpty { null }
+                    s.brand = (v[3] as String).ifEmpty { null }
+                    s.cat = (v[4] as String).ifEmpty { null }
+                    s.tags = (v[5] as String).split("\u0001").filter { it.isNotEmpty() }.toSet()
+                }
+            }
+        )
+    }
     fun chooseGrid(v: Boolean) {
         grid = v
         prefs.edit().putBoolean("grid", v).apply()
@@ -62,8 +80,11 @@ fun SortMenu(st: CatalogState) {
 }
 
 @Composable
-fun CatalogHeader(products: List<Product>, ar: Boolean, st: CatalogState) {
+fun CatalogHeader(
+    products: List<Product>, ar: Boolean, st: CatalogState, banners: List<Banner>, onBanner: (Banner) -> Unit
+) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (banners.isNotEmpty()) BannerCarousel(banners, onBanner)
         OutlinedTextField(
             value = st.query, onValueChange = { st.query = it }, singleLine = true,
             label = { Text(stringResource(R.string.search)) },
@@ -120,7 +141,8 @@ fun GridCard(p: Product, ar: Boolean, modifier: Modifier = Modifier, onClick: ()
 @Composable
 fun CatalogScreen(
     products: List<Product>, ar: Boolean, st: CatalogState,
-    listState: LazyListState, gridState: LazyGridState, onOpen: (Product) -> Unit
+    listState: LazyListState, gridState: LazyGridState, banners: List<Banner>, onBanner: (Banner) -> Unit,
+    onOpen: (Product) -> Unit
 ) {
     val words = norm(st.query).split(" ").filter { it.isNotBlank() }
     var shown = products.filter { p ->
@@ -141,13 +163,13 @@ fun CatalogScreen(
                 GridCells.Fixed(2), Modifier.fillMaxSize(), state = gridState,
                 verticalArrangement = Arrangement.spacedBy(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                item(span = { GridItemSpan(maxLineSpan) }) { CatalogHeader(products, ar, st) }
+                item(span = { GridItemSpan(maxLineSpan) }) { CatalogHeader(products, ar, st, banners, onBanner) }
                 if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { EmptyResults(st) }
                 items(shown, key = { it.id }) { p -> GridCard(p, ar, Modifier.animateItem()) { onOpen(p) } }
             }
         } else {
             LazyColumn(Modifier.fillMaxSize(), state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                item { CatalogHeader(products, ar, st) }
+                item { CatalogHeader(products, ar, st, banners, onBanner) }
                 if (shown.isEmpty()) item { EmptyResults(st) }
                 items(shown, key = { it.id }) { p -> ProductCard(p, ar, Modifier.animateItem()) { onOpen(p) } }
             }

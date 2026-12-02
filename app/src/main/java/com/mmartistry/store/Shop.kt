@@ -33,13 +33,13 @@ data class Totals(val lines: List<Pair<Product, Int>>, val subtotal: Long, val s
     val total get() = subtotal + shipping - discount
 }
 
-fun totals(products: List<Product>, cart: Cart, shop: ShopConfig, useCoupon: Boolean, coupons: Long): Totals {
+fun totals(products: List<Product>, cart: Cart, shop: ShopConfig, coupon: Coupon?): Totals {
     val lines = cart.items.entries.mapNotNull { e ->
         products.firstOrNull { it.id == e.key }?.takeIf { it.available }?.let { it to minOf(e.value, it.maxQty) }
     }
     val sub = lines.sumOf { it.first.price * it.second }
     val ship = if (lines.isEmpty()) 0L else shop.shippingFee
-    val disc = if (useCoupon && coupons > 0 && lines.isNotEmpty()) minOf(shop.discount(sub), sub + ship) else 0L
+    val disc = if (coupon != null && lines.isNotEmpty()) minOf(coupon.discount(sub, ship), sub + ship) else 0L
     return Totals(lines, sub, ship, disc)
 }
 
@@ -57,10 +57,11 @@ fun Line(label: String, value: String, bold: Boolean = false) {
 
 @Composable
 fun CartScreen(
-    products: List<Product>, cart: Cart, shop: ShopConfig, ar: Boolean, coupons: Long,
-    useCoupon: Boolean, onCoupon: (Boolean) -> Unit, onCheckout: () -> Unit, onShop: () -> Unit
+    products: List<Product>, cart: Cart, shop: ShopConfig, ar: Boolean, myCoupons: List<Coupon>,
+    selectedCouponId: String?, onCoupon: (String?) -> Unit, onCheckout: () -> Unit, onShop: () -> Unit
 ) {
-    val t = totals(products, cart, shop, useCoupon, coupons)
+    val coupon = myCoupons.firstOrNull { it.id == selectedCouponId }
+    val t = totals(products, cart, shop, coupon)
     var confirmClear by remember { mutableStateOf(false) }
     if (confirmClear) {
         AlertDialog(
@@ -113,11 +114,16 @@ fun CartScreen(
         }
         if (t.lines.isNotEmpty()) item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (coupons > 0) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Switch(useCoupon, onCoupon)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.use_coupon, coupons.toInt()) + " - " + shop.couponName(ar))
+                if (myCoupons.isNotEmpty()) {
+                    Text(stringResource(R.string.choose_coupon), style = MaterialTheme.typography.titleSmall)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(myCoupons, key = { it.id }) { c ->
+                            FilterChip(
+                                c.id == selectedCouponId,
+                                { onCoupon(if (c.id == selectedCouponId) null else c.id) },
+                                { Text(c.name(ar).ifBlank { couponDesc(c) } + " · " + couponDesc(c)) }
+                            )
+                        }
                     }
                 }
                 Line(stringResource(R.string.subtotal), money(t.subtotal))
@@ -133,10 +139,10 @@ fun CartScreen(
 
 @Composable
 fun CheckoutScreen(
-    products: List<Product>, cart: Cart, shop: ShopConfig, coupons: Long, useCoupon: Boolean,
+    products: List<Product>, cart: Cart, shop: ShopConfig, coupon: Coupon?,
     user: FirebaseUser?, profile: DocumentSnapshot?, db: FirebaseFirestore, onDone: () -> Unit
 ) {
-    val t = totals(products, cart, shop, useCoupon, coupons)
+    val t = totals(products, cart, shop, coupon)
     var name by remember { mutableStateOf(profile?.getString("name") ?: "") }
     var phone by remember { mutableStateOf(profile?.getString("phone") ?: "") }
     var address by remember { mutableStateOf(profile?.getString("address") ?: "") }
@@ -175,7 +181,7 @@ fun CheckoutScreen(
                         "uid" to user.uid, "name" to name.trim(), "phone" to ph, "address" to address.trim(),
                         "note" to note.trim(), "items" to items, "subtotal" to t.subtotal,
                         "shipping" to t.shipping, "discount" to t.discount,
-                        "coupon" to (useCoupon && coupons > 0), "total" to t.total,
+                        "couponId" to (coupon?.id ?: ""), "couponName" to (coupon?.nameEn ?: ""), "total" to t.total,
                         "status" to "new", "createdAt" to FieldValue.serverTimestamp()
                     )
                     db.collection("orders").add(order)

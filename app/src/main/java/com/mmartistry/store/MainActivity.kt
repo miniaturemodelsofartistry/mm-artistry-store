@@ -1,6 +1,7 @@
 package com.mmartistry.store
 
 import android.Manifest
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -118,10 +120,26 @@ fun App() {
         val r = db.document("config/about").addSnapshotListener { s, _ -> about = s.toAbout() }
         onDispose { r.remove() }
     }
+    var banners by remember { mutableStateOf(listOf<Banner>()) }
+    DisposableEffect(Unit) {
+        val r = db.collection("banners").whereEqualTo("active", true).addSnapshotListener { s, _ ->
+            if (s != null) banners = s.documents.map { it.toBanner() }.filter { it.image.isNotBlank() }.sortedBy { it.order }
+        }
+        onDispose { r.remove() }
+    }
     var profile by remember { mutableStateOf<DocumentSnapshot?>(null) }
     DisposableEffect(user?.uid) {
         val uid = user?.uid
         val r = if (uid != null) db.collection("users").document(uid).addSnapshotListener { s, _ -> profile = s } else null
+        onDispose { r?.remove() }
+    }
+    var myCoupons by remember { mutableStateOf(listOf<Coupon>()) }
+    DisposableEffect(user?.uid) {
+        val uid = user?.uid
+        val r = if (uid != null) {
+            db.collection("users").document(uid).collection("coupons").whereEqualTo("used", false)
+                .addSnapshotListener { s, _ -> if (s != null) myCoupons = s.documents.map { it.toCoupon() } }
+        } else null
         onDispose { r?.remove() }
     }
     var orders by remember { mutableStateOf(listOf<DocumentSnapshot>()) }
@@ -139,19 +157,24 @@ fun App() {
     }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val cart = remember { Cart(ctx.getSharedPreferences("cart", 0)) }
-    val catalog = remember { CatalogState(ctx.getSharedPreferences("ui", 0)) }
+    val uiPrefs = remember { ctx.getSharedPreferences("ui", 0) }
+    // Saved states survive the app being recreated, for example when the language is switched.
+    val catalog = rememberSaveable(saver = CatalogState.saver(uiPrefs)) { CatalogState(uiPrefs) }
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
     val scope = rememberCoroutineScope()
-    var useCoupon by remember { mutableStateOf(false) }
-    var screen by remember { mutableStateOf("shop") }
-    var selected by remember { mutableStateOf<Product?>(null) }
-    var showPoints by remember { mutableStateOf(false) }
+    var couponId by rememberSaveable { mutableStateOf<String?>(null) }
+    var screen by rememberSaveable { mutableStateOf("shop") }
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var orderDone by remember { mutableStateOf(false) }
     val bounce = remember { Animatable(1f) }
     LaunchedEffect(cart.count) {
         bounce.snapTo(1.35f)
         bounce.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+    }
+    val toTop: () -> Unit = {
+        scope.launch { if (catalog.grid) gridState.scrollToItem(0) else listState.scrollToItem(0) }
+        Unit
     }
     val applyFilter: (String, String) -> Unit = { kind, value ->
         when (kind) {
@@ -160,18 +183,46 @@ fun App() {
             "category" -> catalog.cat = value
             else -> catalog.tags = catalog.tags + value
         }
-        selected = null
+        selectedId = null
         screen = "shop"
-        scope.launch { if (catalog.grid) gridState.scrollToItem(0) else listState.scrollToItem(0) }
+        toTop()
+    }
+    val onBanner: (Banner) -> Unit = { b ->
+        when (b.action) {
+            "points" -> { selectedId = null; screen = "points" }
+            "account" -> { selectedId = null; screen = "account" }
+            "product" -> { if (b.target.isNotBlank()) selectedId = b.target }
+            "category" -> {
+                catalog.clearAll()
+                catalog.cat = b.target
+                selectedId = null
+                screen = "shop"
+                toTop()
+            }
+            "whatsapp" -> {
+                val n = waDigits(about.whatsapp)
+                if (n.isNotBlank()) {
+                    openUrl(ctx, "https://wa.me/$n" + if (b.target.isNotBlank()) "?text=" + Uri.encode(b.target) else "")
+                }
+            }
+            "link" -> { if (b.target.isNotBlank()) openUrl(ctx, b.target) }
+        }
+        Unit
+    }
+    val goHome: () -> Unit = {
+        if (screen == "shop" && selectedId == null) {
+            scope.launch { if (catalog.grid) gridState.animateScrollToItem(0) else listState.animateScrollToItem(0) }
+        }
+        screen = "shop"
+        selectedId = null
     }
     val ar = LocalConfiguration.current.locales[0].language == "ar"
-    val coupons = profile?.getLong("coupons") ?: 0L
     val points = profile?.getLong("points") ?: 0L
     val u0 = user
     val registered = u0 != null && !u0.isAnonymous
     val goBack = {
-        if (selected != null) {
-            selected = null
+        if (selectedId != null) {
+            selectedId = null
         } else {
             screen = when (screen) {
                 "checkout" -> "cart"
@@ -180,33 +231,12 @@ fun App() {
             }
         }
     }
-    BackHandler(screen != "shop" || selected != null) { goBack() }
-    val sel = selected
-    if (showPoints) {
-        AlertDialog(
-            onDismissRequest = { showPoints = false },
-            title = { Text(stringResource(R.string.your_points)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("★ ${points % 100} / 100")
-                    LinearProgressIndicator(progress = { (points % 100) / 100f }, modifier = Modifier.fillMaxWidth())
-                    Text("${stringResource(R.string.coupons)}: $coupons")
-                    Text(stringResource(R.string.points_how, shop.couponName(ar)))
-                    if (!registered) Text(stringResource(R.string.points_register), color = MaterialTheme.colorScheme.primary)
-                }
-            },
-            confirmButton = { TextButton({ showPoints = false }) { Text(stringResource(R.string.close)) } },
-            dismissButton = {
-                if (!registered) {
-                    Button({ showPoints = false; selected = null; screen = "account" }) { Text(stringResource(R.string.register)) }
-                }
-            }
-        )
-    }
+    BackHandler(screen != "shop" || selectedId != null) { goBack() }
+    val inDetail = selectedId != null
+    val contentKey = if (inDetail) "detail:$selectedId" else screen
     if (orderDone) {
         OrderPlacedDialog({ orderDone = false; screen = "orders" }, { orderDone = false; screen = "shop" })
     }
-    val contentKey = if (sel != null) "detail:${sel.id}" else screen
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
             Surface(color = MaterialTheme.colorScheme.primary, shadowElevation = 4.dp) {
@@ -214,12 +244,12 @@ fun App() {
                     Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (screen != "shop" || sel != null) {
+                    if (screen != "shop" || inDetail) {
                         IconButton({ goBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) }
                     }
                     Image(
                         painterResource(R.drawable.logo), contentDescription = null,
-                        modifier = Modifier.size(34.dp).clip(RoundedCornerShape(8.dp))
+                        modifier = Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).clickable { goHome() }
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
@@ -238,14 +268,10 @@ fun App() {
             }
             Surface(shadowElevation = 2.dp) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    BarItem(stringResource(R.string.lbl_home), screen == "shop" && sel == null, {
-                        if (screen == "shop" && selected == null) {
-                            scope.launch { if (catalog.grid) gridState.animateScrollToItem(0) else listState.animateScrollToItem(0) }
-                        }
-                        screen = "shop"
-                        selected = null
-                    }) { Icon(Icons.Filled.Home, contentDescription = null) }
-                    BarItem(stringResource(R.string.lbl_points), false, { showPoints = true }) {
+                    BarItem(stringResource(R.string.lbl_home), screen == "shop" && !inDetail, { goHome() }) {
+                        Icon(Icons.Filled.Home, contentDescription = null)
+                    }
+                    BarItem(stringResource(R.string.lbl_points), screen == "points" && !inDetail, { screen = "points"; selectedId = null }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("★", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.titleMedium)
                             Text(
@@ -254,26 +280,19 @@ fun App() {
                             )
                         }
                     }
-                    BarItem(stringResource(R.string.lbl_orders), screen == "orders" && sel == null, { screen = "orders"; selected = null }) { Text("📦") }
+                    BarItem(stringResource(R.string.lbl_orders), screen == "orders" && !inDetail, { screen = "orders"; selectedId = null }) { Text("📦") }
                     BarItem(
-                        stringResource(R.string.lbl_cart), (screen == "cart" || screen == "checkout") && sel == null,
-                        { screen = "cart"; selected = null }
+                        stringResource(R.string.lbl_cart), (screen == "cart" || screen == "checkout") && !inDetail,
+                        { screen = "cart"; selectedId = null }
                     ) {
                         BadgedBox(
-                            badge = {
-                                if (cart.count > 0) {
-                                    Badge(
-                                        containerColor = MaterialTheme.colorScheme.secondary,
-                                        contentColor = MaterialTheme.colorScheme.onSecondary
-                                    ) { Text("${cart.count}") }
-                                }
-                            },
+                            badge = { if (cart.count > 0) Badge { Text("${cart.count}") } },
                             modifier = Modifier.graphicsLayer { scaleX = bounce.value; scaleY = bounce.value }
                         ) { Icon(Icons.Filled.ShoppingCart, contentDescription = null) }
                     }
                     BarItem(
-                        stringResource(R.string.lbl_account), (screen == "account" || screen == "about") && sel == null,
-                        { screen = "account"; selected = null }
+                        stringResource(R.string.lbl_account), (screen == "account" || screen == "about") && !inDetail,
+                        { screen = "account"; selectedId = null }
                     ) { Icon(Icons.Filled.Person, contentDescription = null) }
                 }
             }
@@ -293,23 +312,26 @@ fun App() {
                             if (p != null) {
                                 DetailScreen(
                                     p, ar, cart, db, user, profile?.getString("name") ?: "",
-                                    { selected = null; screen = "cart" }, { selected = null }, applyFilter
+                                    { selectedId = null; screen = "cart" }, { selectedId = null }, applyFilter
                                 )
                             }
                         }
+                        key == "points" -> PointsScreen(points, myCoupons, ar, registered) { screen = "account" }
                         key == "account" -> AccountScreen(auth, db, user, tick, refresh, { screen = "orders" }, { screen = "about" })
                         key == "about" -> AboutScreen(about, ar)
                         key == "cart" -> CartScreen(
-                            products, cart, shop, ar, coupons, useCoupon, { useCoupon = it },
+                            products, cart, shop, ar, myCoupons, couponId, { couponId = it },
                             { screen = "checkout" }, { screen = "shop" }
                         )
-                        key == "checkout" -> CheckoutScreen(products, cart, shop, coupons, useCoupon, user, profile, db) {
-                            useCoupon = false
+                        key == "checkout" -> CheckoutScreen(
+                            products, cart, shop, myCoupons.firstOrNull { it.id == couponId }, user, profile, db
+                        ) {
+                            couponId = null
                             orderDone = true
                             if (Build.VERSION.SDK_INT >= 33) permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         }
                         key == "orders" -> OrdersScreen(orders, ar, "")
-                        else -> CatalogScreen(products, ar, catalog, listState, gridState) { selected = it }
+                        else -> CatalogScreen(products, ar, catalog, listState, gridState, banners, onBanner) { selectedId = it.id }
                     }
                 }
             }

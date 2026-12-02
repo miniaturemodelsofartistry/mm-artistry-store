@@ -1,5 +1,6 @@
 package com.mmartistry.store
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.Image
@@ -12,7 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -29,7 +29,8 @@ import com.google.firebase.firestore.DocumentSnapshot
 data class AboutConfig(
     val nameEn: String = "Miniature Models of Artistry", val nameAr: String = "مصغرات ابداعية",
     val taglineEn: String = "", val taglineAr: String = "", val textEn: String = "", val textAr: String = "",
-    val phone: String = "", val whatsapp: String = "", val facebook: String = "", val email: String = ""
+    val phone: String = "", val whatsapp: String = "", val facebook: String = "", val email: String = "",
+    val phoneText: String = "", val whatsappText: String = "", val facebookText: String = "", val emailText: String = ""
 ) {
     fun name(ar: Boolean) = if (ar && nameAr.isNotBlank()) nameAr else nameEn
     fun tagline(ar: Boolean) = if (ar && taglineAr.isNotBlank()) taglineAr else taglineEn
@@ -42,7 +43,8 @@ fun DocumentSnapshot?.toAbout(): AboutConfig {
     fun s(k: String, def: String) = (getString(k) ?: "").trim().ifBlank { def }
     return AboutConfig(
         s("nameEn", d.nameEn), s("nameAr", d.nameAr), s("taglineEn", ""), s("taglineAr", ""),
-        s("textEn", ""), s("textAr", ""), s("phone", ""), s("whatsapp", ""), s("facebook", ""), s("email", "")
+        s("textEn", ""), s("textAr", ""), s("phone", ""), s("whatsapp", ""), s("facebook", ""), s("email", ""),
+        s("phoneText", ""), s("whatsappText", ""), s("facebookText", ""), s("emailText", "")
     )
 }
 
@@ -53,12 +55,19 @@ fun waDigits(s: String): String {
     return d
 }
 
+fun openUrl(ctx: Context, url: String) {
+    try {
+        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (e: Exception) {
+    }
+}
+
 @Composable
 fun ContactRow(title: String, value: String, onClick: () -> Unit, icon: @Composable () -> Unit) {
     AppCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+                Modifier.size(42.dp).clip(RoundedCornerShape(21.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) { icon() }
             Spacer(Modifier.width(12.dp))
@@ -73,12 +82,6 @@ fun ContactRow(title: String, value: String, onClick: () -> Unit, icon: @Composa
 @Composable
 fun AboutScreen(a: AboutConfig, ar: Boolean) {
     val ctx = LocalContext.current
-    fun open(i: Intent) {
-        try {
-            ctx.startActivity(i)
-        } catch (e: Exception) {
-        }
-    }
     val tint = MaterialTheme.colorScheme.primary
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
@@ -97,29 +100,29 @@ fun AboutScreen(a: AboutConfig, ar: Boolean) {
             Text(stringResource(R.string.contact_us), style = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth())
             if (a.phone.isNotBlank()) {
                 ContactRow(
-                    stringResource(R.string.call_us), a.phone,
-                    { open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + a.phone.filter { it.isDigit() || it == '+' }))) }
+                    stringResource(R.string.call_us), a.phoneText.ifBlank { a.phone },
+                    { openUrl(ctx, "tel:" + a.phone.filter { it.isDigit() || it == '+' }) }
                 ) { Icon(Icons.Filled.Phone, contentDescription = null, tint = tint) }
             }
             if (a.whatsapp.isNotBlank()) {
                 ContactRow(
-                    stringResource(R.string.whatsapp), a.whatsapp,
-                    { open(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + waDigits(a.whatsapp)))) }
-                ) { Text("💬") }
+                    stringResource(R.string.whatsapp), a.whatsappText.ifBlank { a.whatsapp },
+                    { openUrl(ctx, "https://wa.me/" + waDigits(a.whatsapp)) }
+                ) { Image(painterResource(R.drawable.ic_whatsapp), contentDescription = null, modifier = Modifier.size(28.dp)) }
             }
             if (a.email.isNotBlank()) {
                 ContactRow(
-                    stringResource(R.string.email), a.email,
-                    { open(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + a.email))) }
+                    stringResource(R.string.email), a.emailText.ifBlank { a.email },
+                    { openUrl(ctx, "mailto:" + a.email) }
                 ) { Icon(Icons.Filled.Email, contentDescription = null, tint = tint) }
             }
         }
         if (a.facebook.isNotBlank()) {
             Text(stringResource(R.string.follow_us), style = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth())
             ContactRow(
-                stringResource(R.string.facebook), a.facebook,
-                { open(Intent(Intent.ACTION_VIEW, Uri.parse(if (a.facebook.startsWith("http")) a.facebook else "https://" + a.facebook))) }
-            ) { Icon(Icons.Filled.ThumbUp, contentDescription = null, tint = tint) }
+                stringResource(R.string.facebook), a.facebookText.ifBlank { a.facebook },
+                { openUrl(ctx, if (a.facebook.startsWith("http")) a.facebook else "https://" + a.facebook) }
+            ) { Image(painterResource(R.drawable.ic_facebook), contentDescription = null, modifier = Modifier.size(28.dp)) }
         }
         Spacer(Modifier.height(8.dp))
         Text(

@@ -122,3 +122,24 @@ fun Product.searchText(): String = norm(
         tags + hiddenTags + tags.map { label(it, true) } + hiddenTags.map { label(it, true) })
         .joinToString(" ")
 )
+
+// A coupon earned by the customer (users/{uid}/coupons). Each one can have its own purpose.
+data class Coupon(val id: String, val type: String, val value: Long, val nameEn: String, val nameAr: String) {
+    fun name(ar: Boolean) = if (ar && nameAr.isNotBlank()) nameAr else nameEn
+    fun discount(subtotal: Long, shipping: Long): Long = when (type) {
+        "amountOff" -> minOf(value, subtotal)
+        "percentOff" -> subtotal * value / 100
+        else -> shipping
+    }
+}
+
+fun DocumentSnapshot.toCoupon() = Coupon(
+    id, getString("type") ?: "freeShipping", getLong("value") ?: 0L,
+    getString("nameEn") ?: "", getString("nameAr") ?: ""
+)
+
+data class Banner(val id: String, val image: String, val action: String, val target: String, val order: Long)
+
+fun DocumentSnapshot.toBanner() = Banner(
+    id, getString("image") ?: "", getString("action") ?: "none", getString("target") ?: "", getLong("order") ?: 0L
+)

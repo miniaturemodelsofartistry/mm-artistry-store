@@ -96,4 +96,17 @@
     <string name="whatsapp">WhatsApp</string>
     <string name="facebook">Facebook page</string>
     <string name="designed_by">App designed by MMA Software</string>
+    <string name="save_delivery">Save delivery information</string>
+    <string name="choose_coupon">Use a coupon</string>
+    <string name="points_to_next">%1$d points to your next coupon</string>
+    <string name="my_coupons">My coupons</string>
+    <string name="no_coupons">No coupons yet. Every 100 points earns you one.</string>
+    <string name="coupon_free_ship">Free shipping</string>
+    <string name="coupon_amount">%1$,d IQD off</string>
+    <string name="coupon_percent">%1$d%% off</string>
+    <string name="earn_title">How to earn points</string>
+    <string name="earn_register">Create an account: +10 points, one time</string>
+    <string name="earn_order">Receive your order: +5 points for every item</string>
+    <string name="earn_review">Review an item you received: +1 point for every approved review</string>
+    <string name="earn_coupon">Every 100 points gives you a coupon</string>
 </resources>

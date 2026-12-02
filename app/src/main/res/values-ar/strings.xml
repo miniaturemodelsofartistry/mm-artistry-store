@@ -96,4 +96,17 @@
     <string name="whatsapp">واتساب</string>
     <string name="facebook">صفحة فيسبوك</string>
     <string name="designed_by">تم تصميم التطبيق بواسطة MMA Software</string>
+    <string name="save_delivery">حفظ معلومات التوصيل</string>
+    <string name="choose_coupon">استخدام كوبون</string>
+    <string name="points_to_next">%1$d نقطة للحصول على كوبونك التالي</string>
+    <string name="my_coupons">كوبوناتي</string>
+    <string name="no_coupons">لا توجد كوبونات بعد. كل 100 نقطة تمنحك كوبوناً.</string>
+    <string name="coupon_free_ship">شحن مجاني</string>
+    <string name="coupon_amount">خصم %1$,d د.ع</string>
+    <string name="coupon_percent">خصم %1$d%%</string>
+    <string name="earn_title">كيف تكسب النقاط</string>
+    <string name="earn_register">أنشئ حساباً: +10 نقاط، لمرة واحدة</string>
+    <string name="earn_order">استلم طلبك: +5 نقاط لكل منتج</string>
+    <string name="earn_review">قيّم منتجاً استلمته: +1 نقطة لكل تقييم تتم الموافقة عليه</string>
+    <string name="earn_coupon">كل 100 نقطة تمنحك كوبوناً</string>
 </resources>

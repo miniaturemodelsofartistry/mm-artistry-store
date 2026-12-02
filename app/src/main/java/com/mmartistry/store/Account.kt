@@ -1,6 +1,9 @@
 package com.mmartistry.store
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -102,7 +105,14 @@ fun AccountScreen(auth: FirebaseAuth, db: FirebaseFirestore, user: FirebaseUser?
         if (guest) {
             Text(stringResource(R.string.guest_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.guest_note))
-            Button({ google() }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.google)) }
+            OutlinedButton(
+                { google() }, Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Color(0xFF1F1F1F))
+            ) {
+                Image(painterResource(R.drawable.ic_google), contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(stringResource(R.string.google))
+            }
             Field(stringResource(R.string.email), email) { email = it }
             Field(stringResource(R.string.password), pass, true) { pass = it }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -164,8 +174,8 @@ fun Profile(db: FirebaseFirestore, user: FirebaseUser) {
     Field(stringResource(R.string.name), name) { name = it; saved = false }
     Field(stringResource(R.string.phone), phone) { phone = it; saved = false }
     Field(stringResource(R.string.address), address) { address = it; saved = false }
-    Text("${stringResource(R.string.points)}: $points   ${stringResource(R.string.coupons)}: $coupons")
-    Button({
+    Text("${stringResource(R.string.points)}: $points")
+    Button(onClick = {
         ref.get().addOnSuccessListener { d ->
             val task = if (d.exists()) {
                 ref.update(mapOf("name" to name, "phone" to phone, "address" to address))
@@ -179,7 +189,7 @@ fun Profile(db: FirebaseFirestore, user: FirebaseUser) {
             }
             task.addOnSuccessListener { saved = true }
         }
-    }) { Text(stringResource(R.string.save)) }
+    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.save_delivery)) }
     if (saved) Text(stringResource(R.string.saved))
 }
 
