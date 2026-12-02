@@ -48,6 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.os.LocaleListCompat
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -142,6 +143,13 @@ fun App() {
         } else null
         onDispose { r?.remove() }
     }
+    var offers by remember { mutableStateOf(listOf<Offer>()) }
+    DisposableEffect(Unit) {
+        val r = db.collection("couponOffers").whereEqualTo("active", true).addSnapshotListener { s, _ ->
+            if (s != null) offers = s.documents.map { it.toOffer() }.sortedBy { it.order }
+        }
+        onDispose { r.remove() }
+    }
     var orders by remember { mutableStateOf(listOf<DocumentSnapshot>()) }
     DisposableEffect(user?.uid) {
         val uid = user?.uid
@@ -166,6 +174,7 @@ fun App() {
     var couponId by rememberSaveable { mutableStateOf<String?>(null) }
     var screen by rememberSaveable { mutableStateOf("shop") }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var orderId by rememberSaveable { mutableStateOf<String?>(null) }
     var orderDone by remember { mutableStateOf(false) }
     val bounce = remember { Animatable(1f) }
     LaunchedEffect(cart.count) {
@@ -220,6 +229,14 @@ fun App() {
     val points = profile?.getLong("points") ?: 0L
     val u0 = user
     val registered = u0 != null && !u0.isAnonymous
+    val minCost = offers.minOfOrNull { it.cost }
+    var showEligible by remember { mutableStateOf(false) }
+    LaunchedEffect(points, minCost) {
+        if (minCost != null && points >= minCost && screen != "points" && uiPrefs.getLong("prompted", -1L) != points) {
+            uiPrefs.edit().putLong("prompted", points).apply()
+            showEligible = true
+        }
+    }
     val goBack = {
         if (selectedId != null) {
             selectedId = null
@@ -227,6 +244,7 @@ fun App() {
             screen = when (screen) {
                 "checkout" -> "cart"
                 "about" -> "account"
+                "orderdetail" -> "orders"
                 else -> "shop"
             }
         }
@@ -234,6 +252,18 @@ fun App() {
     BackHandler(screen != "shop" || selectedId != null) { goBack() }
     val inDetail = selectedId != null
     val contentKey = if (inDetail) "detail:$selectedId" else screen
+    if (showEligible) {
+        AlertDialog(
+            onDismissRequest = { showEligible = false },
+            icon = { Text("🎉", fontSize = 40.sp) },
+            title = { Text(stringResource(R.string.eligible_title)) },
+            text = { Text(stringResource(R.string.eligible_text, points.toInt())) },
+            confirmButton = {
+                Button({ showEligible = false; selectedId = null; screen = "points" }) { Text(stringResource(R.string.claim_now)) }
+            },
+            dismissButton = { TextButton({ showEligible = false }) { Text(stringResource(R.string.later)) } }
+        )
+    }
     if (orderDone) {
         OrderPlacedDialog({ orderDone = false; screen = "orders" }, { orderDone = false; screen = "shop" })
     }
@@ -280,7 +310,7 @@ fun App() {
                             )
                         }
                     }
-                    BarItem(stringResource(R.string.lbl_orders), screen == "orders" && !inDetail, { screen = "orders"; selectedId = null }) { Text("📦") }
+                    BarItem(stringResource(R.string.lbl_orders), (screen == "orders" || screen == "orderdetail") && !inDetail, { screen = "orders"; selectedId = null }) { Text("📦") }
                     BarItem(
                         stringResource(R.string.lbl_cart), (screen == "cart" || screen == "checkout") && !inDetail,
                         { screen = "cart"; selectedId = null }
@@ -316,7 +346,7 @@ fun App() {
                                 )
                             }
                         }
-                        key == "points" -> PointsScreen(points, myCoupons, ar, registered) { screen = "account" }
+                        key == "points" -> PointsScreen(points, myCoupons, offers, ar, registered, user?.uid, db, { screen = "account" }, { screen = "shop" })
                         key == "account" -> AccountScreen(auth, db, user, tick, refresh, { screen = "orders" }, { screen = "about" })
                         key == "about" -> AboutScreen(about, ar)
                         key == "cart" -> CartScreen(
@@ -324,13 +354,15 @@ fun App() {
                             { screen = "checkout" }, { screen = "shop" }
                         )
                         key == "checkout" -> CheckoutScreen(
-                            products, cart, shop, myCoupons.firstOrNull { it.id == couponId }, user, profile, db
+                            products, cart, shop, myCoupons.firstOrNull { it.id == couponId }, user, profile, db,
+                            { screen = "cart" }
                         ) {
                             couponId = null
                             orderDone = true
                             if (Build.VERSION.SDK_INT >= 33) permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         }
-                        key == "orders" -> OrdersScreen(orders, ar, "")
+                        key == "orders" -> OrdersScreen(orders, ar, "") { orderId = it; screen = "orderdetail" }
+                        key == "orderdetail" -> OrderDetailScreen(orders.firstOrNull { it.id == orderId }, products, ar) { selectedId = it }
                         else -> CatalogScreen(products, ar, catalog, listState, gridState, banners, onBanner) { selectedId = it.id }
                     }
                 }

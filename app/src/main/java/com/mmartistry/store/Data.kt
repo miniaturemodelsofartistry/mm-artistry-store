@@ -16,7 +16,7 @@ data class Product(
     val hiddenTags: List<String>
 ) {
     val available get() = inStock && (unlimited || stock > 0)
-    val maxQty get() = if (unlimited) 10 else minOf(stock, 99L).toInt()
+    val maxQty get() = if (unlimited) 24 else minOf(stock, 99L).toInt()
     fun name(ar: Boolean) = if (ar && nameAr.isNotBlank()) nameAr else nameEn
     fun desc(ar: Boolean) = if (ar && descAr.isNotBlank()) descAr else descEn
 }
@@ -142,4 +142,17 @@ data class Banner(val id: String, val image: String, val action: String, val tar
 
 fun DocumentSnapshot.toBanner() = Banner(
     id, getString("image") ?: "", getString("action") ?: "none", getString("target") ?: "", getLong("order") ?: 0L
+)
+
+// A coupon the customer can claim with points (couponOffers, managed in the admin app).
+data class Offer(
+    val id: String, val type: String, val value: Long, val cost: Long,
+    val nameEn: String, val nameAr: String, val order: Long
+) {
+    fun asCoupon() = Coupon(id, type, value, nameEn, nameAr)
+}
+
+fun DocumentSnapshot.toOffer() = Offer(
+    id, getString("type") ?: "freeShipping", getLong("value") ?: 0L, getLong("cost") ?: 100L,
+    getString("nameEn") ?: "", getString("nameAr") ?: "", getLong("order") ?: 0L
 )

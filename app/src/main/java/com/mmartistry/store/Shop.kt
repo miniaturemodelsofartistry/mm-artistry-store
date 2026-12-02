@@ -1,6 +1,12 @@
 package com.mmartistry.store
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -16,6 +22,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -47,11 +54,12 @@ fun totals(products: List<Product>, cart: Cart, shop: ShopConfig, coupon: Coupon
 fun money(v: Long) = stringResource(R.string.price, v)
 
 @Composable
-fun Line(label: String, value: String, bold: Boolean = false) {
-    val style = if (bold) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
+fun Line(label: String, value: String, bold: Boolean = false, color: Color = Color.Unspecified) {
+    val style = if (bold || color != Color.Unspecified) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
+    val weight = if (color != Color.Unspecified) FontWeight.Bold else null
     Row(Modifier.fillMaxWidth()) {
-        Text(label, Modifier.weight(1f), style = style)
-        Text(value, style = style)
+        Text(label, Modifier.weight(1f), style = style, color = color, fontWeight = weight)
+        Text(value, style = style, color = color, fontWeight = weight)
     }
 }
 
@@ -128,7 +136,7 @@ fun CartScreen(
                 }
                 Line(stringResource(R.string.subtotal), money(t.subtotal))
                 Line(stringResource(R.string.shipping), money(t.shipping))
-                if (t.discount > 0) Line(stringResource(R.string.discount), "-" + money(t.discount))
+                if (t.discount > 0) Line("🎉 " + stringResource(R.string.discount), "-" + money(t.discount), true, Color(0xFF00A33F))
                 Line(stringResource(R.string.total), money(t.total), true)
                 Text(stringResource(R.string.contact_note))
                 Button(onCheckout, Modifier.fillMaxWidth()) { Text(stringResource(R.string.checkout)) }
@@ -140,7 +148,7 @@ fun CartScreen(
 @Composable
 fun CheckoutScreen(
     products: List<Product>, cart: Cart, shop: ShopConfig, coupon: Coupon?,
-    user: FirebaseUser?, profile: DocumentSnapshot?, db: FirebaseFirestore, onDone: () -> Unit
+    user: FirebaseUser?, profile: DocumentSnapshot?, db: FirebaseFirestore, onBack: () -> Unit, onDone: () -> Unit
 ) {
     val t = totals(products, cart, shop, coupon)
     var name by remember { mutableStateOf(profile?.getString("name") ?: "") }
@@ -159,10 +167,12 @@ fun CheckoutScreen(
         Field(stringResource(R.string.note), note) { note = it }
         Line(stringResource(R.string.subtotal), money(t.subtotal))
         Line(stringResource(R.string.shipping), money(t.shipping))
-        if (t.discount > 0) Line(stringResource(R.string.discount), "-" + money(t.discount))
+        if (t.discount > 0) Line("🎉 " + stringResource(R.string.discount), "-" + money(t.discount), true, Color(0xFF00A33F))
         Line(stringResource(R.string.total), money(t.total), true)
         Text(stringResource(R.string.contact_note))
         if (err.isNotBlank()) Text(err, color = MaterialTheme.colorScheme.error)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(onBack) { Text(stringResource(R.string.back_to_cart)) }
         Button({
             val ph = normPhone(phone)
             when {
@@ -184,7 +194,16 @@ fun CheckoutScreen(
                         "couponId" to (coupon?.id ?: ""), "couponName" to (coupon?.nameEn ?: ""), "total" to t.total,
                         "status" to "new", "createdAt" to FieldValue.serverTimestamp()
                     )
-                    db.collection("orders").add(order)
+                    val oRef = db.collection("orders").document()
+                    val batch = db.batch()
+                    batch.set(oRef, order)
+                    if (coupon != null) {
+                        batch.update(
+                            db.collection("users").document(user.uid).collection("coupons").document(coupon.id),
+                            mapOf("used" to true, "usedOrder" to oRef.id)
+                        )
+                    }
+                    batch.commit()
                         .addOnSuccessListener {
                             saveProfile(db, user.uid, name.trim(), ph, address.trim())
                             cart.clear()
@@ -194,8 +213,9 @@ fun CheckoutScreen(
                         .addOnFailureListener { busy = false; err = it.localizedMessage ?: "" }
                 }
             }
-        }, Modifier.fillMaxWidth(), enabled = !busy && t.lines.isNotEmpty()) {
+        }, Modifier.weight(1f), enabled = !busy && t.lines.isNotEmpty()) {
             Text(stringResource(R.string.place_order))
+        }
         }
     }
 }
@@ -268,7 +288,7 @@ fun OrderPlacedDialog(onOrders: () -> Unit, onHome: () -> Unit) {
 }
 
 @Composable
-fun OrdersScreen(orders: List<DocumentSnapshot>, ar: Boolean, notice: String) {
+fun OrdersScreen(orders: List<DocumentSnapshot>, ar: Boolean, notice: String, onOpen: (String) -> Unit) {
     var tab by remember { mutableStateOf(0) }
     fun st(o: DocumentSnapshot) = o.getString("status") ?: "new"
     fun inTab(o: DocumentSnapshot, t: Int) = when (t) {
@@ -288,22 +308,110 @@ fun OrdersScreen(orders: List<DocumentSnapshot>, ar: Boolean, notice: String) {
             }
         }
         if (notice.isNotBlank()) item { Text(notice, color = MaterialTheme.colorScheme.primary) }
-        if (sorted.isEmpty()) item { Text(stringResource(R.string.no_orders)) }
+        if (sorted.isEmpty()) item {
+            Column(
+                Modifier.fillParentMaxWidth().fillParentMaxHeight(0.7f),
+                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("📦", fontSize = 56.sp)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(
+                        when {
+                            tab == 0 && orders.isEmpty() -> R.string.no_orders
+                            tab == 0 -> R.string.no_orders_progress
+                            tab == 1 -> R.string.no_orders_done
+                            else -> R.string.no_orders_cancelled
+                        }
+                    ),
+                    style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center
+                )
+            }
+        }
         items(sorted, key = { it.id }) { o ->
             val status = st(o)
             val date = o.getTimestamp("createdAt")?.toDate()?.let { java.text.DateFormat.getDateTimeInstance().format(it) } ?: ""
             val its = (o.get("items") as? List<*>)?.mapNotNull { it as? Map<*, *> } ?: emptyList()
-            AppCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val pieces = its.sumOf { (it["qty"] as? Long) ?: 0L }
+            AppCard(Modifier.fillMaxWidth().clickable { onOpen(o.id) }) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("#${o.id.takeLast(5).uppercase()}  $date", style = MaterialTheme.typography.titleSmall)
                     OrderSteps(status)
-                    its.forEach { m ->
-                        val n = (if (ar) m["nameAr"] as? String else null)?.ifBlank { null } ?: (m["nameEn"] as? String ?: "")
-                        Text("$n × ${m["qty"]}")
-                    }
+                    Text("$pieces × ${stringResource(R.string.order_items)}", style = MaterialTheme.typography.bodyMedium)
                     Line(stringResource(R.string.total), money(o.getLong("total") ?: 0L), true)
+                    Text(
+                        stringResource(R.string.tap_details), style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+fun OrderDetailScreen(o: DocumentSnapshot?, products: List<Product>, ar: Boolean, onItem: (String) -> Unit) {
+    if (o == null) return
+    val status = o.getString("status") ?: "new"
+    val date = o.getTimestamp("createdAt")?.toDate()?.let { java.text.DateFormat.getDateTimeInstance().format(it) } ?: ""
+    val its = (o.get("items") as? List<*>)?.mapNotNull { it as? Map<*, *> } ?: emptyList()
+    val discount = o.getLong("discount") ?: 0L
+    val couponName = o.getString("couponName") ?: ""
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        AppCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("#${o.id.takeLast(5).uppercase()}  $date", style = MaterialTheme.typography.titleMedium)
+                OrderSteps(status)
+            }
+        }
+        Text(stringResource(R.string.order_items), style = MaterialTheme.typography.titleMedium)
+        AppCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(8.dp)) {
+                its.forEach { m ->
+                    val pid = m["id"] as? String ?: ""
+                    val p = products.firstOrNull { it.id == pid }
+                    val n = (if (ar) m["nameAr"] as? String else null)?.ifBlank { null } ?: (m["nameEn"] as? String ?: "")
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled = p != null) { onItem(pid) }.padding(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AsyncImage(
+                            model = p?.images?.firstOrNull(), contentDescription = null,
+                            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(n, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                "× ${m["qty"]}  ·  " + stringResource(R.string.price, (m["price"] as? Long) ?: 0L),
+                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        AppCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Line(stringResource(R.string.subtotal), money(o.getLong("subtotal") ?: 0L))
+                Line(stringResource(R.string.shipping), money(o.getLong("shipping") ?: 0L))
+                if (discount > 0) {
+                    Line("🎉 " + stringResource(R.string.discount), "-" + money(discount), true, Color(0xFF00A33F))
+                    if (couponName.isNotBlank()) Text(couponName, style = MaterialTheme.typography.labelMedium)
+                }
+                Line(stringResource(R.string.total), money(o.getLong("total") ?: 0L), true)
+            }
+        }
+        Text(stringResource(R.string.delivery_info), style = MaterialTheme.typography.titleMedium)
+        AppCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(o.getString("name") ?: "", style = MaterialTheme.typography.titleSmall)
+                Text(o.getString("phone") ?: "")
+                Text(o.getString("address") ?: "")
+                val note = o.getString("note") ?: ""
+                if (note.isNotBlank()) Text(note, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
     }
 }
