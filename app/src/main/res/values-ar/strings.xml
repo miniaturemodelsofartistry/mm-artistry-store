@@ -72,7 +72,7 @@
     <string name="review_thanks">شكراً على تقييمك</string>
     <string name="write_review">تقييمك (اختياري)</string>
     <string name="submit_review">إرسال التقييم</string>
-    <string name="customer">عميل</string>
+    <string name="customer">زبون</string>
     <string name="lbl_points">النقاط</string>
     <string name="lbl_orders">طلباتي</string>
     <string name="lbl_cart">السلة</string>
@@ -133,4 +133,5 @@
     <string name="tap_details">اضغط لعرض المنتجات</string>
     <string name="order_items">المنتجات</string>
     <string name="delivery_info">معلومات التوصيل</string>
+    <string name="launcher_name">مصغرات ابداعية - المتجر</string>
 </resources>

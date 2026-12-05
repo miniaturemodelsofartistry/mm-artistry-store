@@ -13,7 +13,7 @@ data class Product(
     val scale: String, val brand: String, val category: String,
     val tags: List<String>, val images: List<String>,
     val video: String, val inStock: Boolean, val stock: Long, val unlimited: Boolean,
-    val hiddenTags: List<String>
+    val hiddenTags: List<String>, val order: Long
 ) {
     val available get() = inStock && (unlimited || stock > 0)
     val maxQty get() = if (unlimited) 24 else minOf(stock, 99L).toInt()
@@ -33,7 +33,8 @@ fun DocumentSnapshot.toProduct() = Product(
     getBoolean("inStock") ?: true,
     getLong("stock") ?: 0L,
     getBoolean("unlimited") ?: (getLong("stock") == null),
-    (get("hiddenTags") as? List<*>)?.map { it.toString() } ?: emptyList()
+    (get("hiddenTags") as? List<*>)?.map { it.toString() } ?: emptyList(),
+    getLong("order") ?: Long.MAX_VALUE
 )
 
 // Arabic names for categories/tags/brands. Built-in ones plus the ones the admin

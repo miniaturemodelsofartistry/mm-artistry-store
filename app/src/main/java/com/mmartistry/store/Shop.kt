@@ -136,7 +136,7 @@ fun CartScreen(
                 }
                 Line(stringResource(R.string.subtotal), money(t.subtotal))
                 Line(stringResource(R.string.shipping), money(t.shipping))
-                if (t.discount > 0) Line("🎉 " + stringResource(R.string.discount), "-" + money(t.discount), true, Color(0xFF00A33F))
+                if (t.discount > 0) Line(stringResource(R.string.discount), "-" + money(t.discount), true, Color(0xFF00A33F))
                 Line(stringResource(R.string.total), money(t.total), true)
                 Text(stringResource(R.string.contact_note))
                 Button(onCheckout, Modifier.fillMaxWidth()) { Text(stringResource(R.string.checkout)) }
@@ -167,7 +167,7 @@ fun CheckoutScreen(
         Field(stringResource(R.string.note), note) { note = it }
         Line(stringResource(R.string.subtotal), money(t.subtotal))
         Line(stringResource(R.string.shipping), money(t.shipping))
-        if (t.discount > 0) Line("🎉 " + stringResource(R.string.discount), "-" + money(t.discount), true, Color(0xFF00A33F))
+        if (t.discount > 0) Line(stringResource(R.string.discount), "-" + money(t.discount), true, Color(0xFF00A33F))
         Line(stringResource(R.string.total), money(t.total), true)
         Text(stringResource(R.string.contact_note))
         if (err.isNotBlank()) Text(err, color = MaterialTheme.colorScheme.error)
@@ -396,7 +396,7 @@ fun OrderDetailScreen(o: DocumentSnapshot?, products: List<Product>, ar: Boolean
                 Line(stringResource(R.string.subtotal), money(o.getLong("subtotal") ?: 0L))
                 Line(stringResource(R.string.shipping), money(o.getLong("shipping") ?: 0L))
                 if (discount > 0) {
-                    Line("🎉 " + stringResource(R.string.discount), "-" + money(discount), true, Color(0xFF00A33F))
+                    Line(stringResource(R.string.discount), "-" + money(discount), true, Color(0xFF00A33F))
                     if (couponName.isNotBlank()) Text(couponName, style = MaterialTheme.typography.labelMedium)
                 }
                 Line(stringResource(R.string.total), money(o.getLong("total") ?: 0L), true)

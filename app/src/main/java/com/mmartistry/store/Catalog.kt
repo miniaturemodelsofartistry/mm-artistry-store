@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,11 +81,8 @@ fun SortMenu(st: CatalogState) {
 }
 
 @Composable
-fun CatalogHeader(
-    products: List<Product>, ar: Boolean, st: CatalogState, banners: List<Banner>, onBanner: (Banner) -> Unit
-) {
+fun CatalogHeader(products: List<Product>, ar: Boolean, st: CatalogState, onFocusSearch: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (banners.isNotEmpty()) BannerCarousel(banners, onBanner)
         OutlinedTextField(
             value = st.query, onValueChange = { st.query = it }, singleLine = true,
             label = { Text(stringResource(R.string.search)) },
@@ -94,7 +92,7 @@ fun CatalogHeader(
                     IconButton({ st.query = "" }) { Icon(Icons.Filled.Close, contentDescription = null) }
                 }
             },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) onFocusSearch() }
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SortMenu(st)
@@ -153,9 +151,14 @@ fun CatalogScreen(
     shown = when (st.sort) {
         "asc" -> shown.sortedBy { it.price }
         "desc" -> shown.sortedByDescending { it.price }
-        else -> shown
+        else -> shown.sortedBy { it.order }
     }
     val scope = rememberCoroutineScope()
+    val searchIdx = if (banners.isNotEmpty()) 1 else 0
+    val focusSearch: () -> Unit = {
+        scope.launch { if (st.grid) gridState.animateScrollToItem(searchIdx) else listState.animateScrollToItem(searchIdx) }
+        Unit
+    }
     val farDown = if (st.grid) gridState.firstVisibleItemIndex > 4 else listState.firstVisibleItemIndex > 4
     Box(Modifier.fillMaxSize()) {
         if (st.grid) {
@@ -163,13 +166,15 @@ fun CatalogScreen(
                 GridCells.Fixed(2), Modifier.fillMaxSize(), state = gridState,
                 verticalArrangement = Arrangement.spacedBy(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                item(span = { GridItemSpan(maxLineSpan) }) { CatalogHeader(products, ar, st, banners, onBanner) }
+                if (banners.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { BannerCarousel(banners, onBanner) }
+                item(span = { GridItemSpan(maxLineSpan) }) { CatalogHeader(products, ar, st) { focusSearch() } }
                 if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { EmptyResults(st) }
                 items(shown, key = { it.id }) { p -> GridCard(p, ar, Modifier.animateItem()) { onOpen(p) } }
             }
         } else {
             LazyColumn(Modifier.fillMaxSize(), state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                item { CatalogHeader(products, ar, st, banners, onBanner) }
+                if (banners.isNotEmpty()) item { BannerCarousel(banners, onBanner) }
+                item { CatalogHeader(products, ar, st) { focusSearch() } }
                 if (shown.isEmpty()) item { EmptyResults(st) }
                 items(shown, key = { it.id }) { p -> ProductCard(p, ar, Modifier.animateItem()) { onOpen(p) } }
             }

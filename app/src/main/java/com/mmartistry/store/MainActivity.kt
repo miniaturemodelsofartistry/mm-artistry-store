@@ -182,7 +182,10 @@ fun App() {
         bounce.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
     }
     val toTop: () -> Unit = {
-        scope.launch { if (catalog.grid) gridState.scrollToItem(0) else listState.scrollToItem(0) }
+        scope.launch {
+            val i = if (banners.isNotEmpty()) 1 else 0
+            if (catalog.grid) gridState.scrollToItem(i) else listState.scrollToItem(i)
+        }
         Unit
     }
     val applyFilter: (String, String) -> Unit = { kind, value ->

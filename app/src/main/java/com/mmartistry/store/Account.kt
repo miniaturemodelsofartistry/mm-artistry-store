@@ -171,6 +171,7 @@ fun Profile(db: FirebaseFirestore, user: FirebaseUser) {
         }
         onDispose { r.remove() }
     }
+    Text(stringResource(R.string.delivery_info), style = MaterialTheme.typography.titleMedium)
     Field(stringResource(R.string.name), name) { name = it; saved = false }
     Field(stringResource(R.string.phone), phone) { phone = it; saved = false }
     Field(stringResource(R.string.address), address) { address = it; saved = false }

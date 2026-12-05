@@ -55,7 +55,9 @@ fun ReviewsSection(db: FirebaseFirestore, user: FirebaseUser?, productId: String
     reviews.forEach { r ->
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Stars((r.getLong("rating") ?: 0L).toInt())
-            Text("${r.getString("name") ?: ""}: ${r.getString("text") ?: ""}")
+            val nm = (r.getString("name") ?: "").trim()
+            val shownName = if (nm.isBlank() || nm == "Customer" || nm == "عميل") anon else nm
+            Text("$shownName: ${r.getString("text") ?: ""}")
         }
     }
     when {
@@ -76,7 +78,7 @@ fun ReviewsSection(db: FirebaseFirestore, user: FirebaseUser?, productId: String
             }
             if (err.isNotBlank()) Text(err, color = MaterialTheme.colorScheme.error)
             Button({
-                val n = if (anonymous) anon else (displayName.trim().split(" ").firstOrNull { it.isNotBlank() } ?: anon)
+                val n = if (anonymous) "" else (displayName.trim().split(" ").firstOrNull { it.isNotBlank() } ?: "")
                 db.collection("reviews").document("${productId}_${user.uid}").set(
                     mapOf(
                         "productId" to productId, "uid" to user.uid, "name" to n.take(60),
